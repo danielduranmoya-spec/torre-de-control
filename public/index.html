@@ -54,7 +54,7 @@ aside{background:linear-gradient(180deg,var(--panel),#091523);border-right:1px s
 h3{font-size:14px;margin:16px 0 6px;color:var(--cyan)}
 .who{display:flex;gap:10px;align-items:center;padding:7px 10px;background:#0b1c2d;border-radius:8px;margin-bottom:5px}
 .who i{width:14px;height:14px;flex:none}
-img.skin{image-rendering:pixelated;width:18px;height:22px;flex:none;vertical-align:middle}.tag small img.skin{width:9px;height:11px;margin-right:1px}
+img.skin{image-rendering:pixelated;width:18px;height:22px;flex:none;vertical-align:middle}img.skin.cara{width:22px;height:22px;border-radius:4px;image-rendering:auto}.tag small img.skin.cara{width:11px;height:11px;border-radius:2px}.tag small img.skin{width:9px;height:11px;margin-right:1px}
 .who div{flex:1}
 .who small{display:block;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
 .btn{background:var(--cyan2);border:none;border-radius:8px;padding:10px 16px;font-weight:700;color:#04121e;cursor:pointer;min-height:44px}
@@ -174,7 +174,7 @@ canvas.drag{cursor:grabbing}
 /* Diálogo de confirmación: un agente anuncia la misión, como en un juego */
 .dlg{position:absolute;inset:auto 0 0 0;height:100%;z-index:6;pointer-events:none}
 .dlg[hidden]{display:none}
-.dlg-pt{position:absolute;left:auto;top:auto;right:max(12px,4%);bottom:128px;width:200px;height:300px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 0 18px rgba(111,220,255,.25));animation:dlgIn .45s cubic-bezier(.2,.9,.3,1.2) both}
+.dlg-pt{position:absolute;left:auto;top:auto;right:max(12px,4%);bottom:128px;width:270px;height:240px;pointer-events:auto;cursor:pointer;filter:drop-shadow(0 0 18px rgba(111,220,255,.25));animation:dlgIn .45s cubic-bezier(.2,.9,.3,1.2) both}
 .dlg-box{position:absolute;left:max(12px,6%);right:max(12px,4%);bottom:16px;min-height:118px;max-width:760px;margin-left:auto;pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,rgba(14,40,66,.95),rgba(7,20,34,.96));border:2px solid #8fd8ff;border-radius:6px;box-shadow:0 0 0 2px #0a1a2b,0 0 0 4px rgba(111,220,255,.35),0 10px 30px rgba(0,0,0,.6),inset 0 0 22px rgba(111,220,255,.12);padding:14px 20px 16px;animation:boxIn .3s ease-out both}
 .dlg-box::before{content:"";position:absolute;inset:4px;border:1px solid rgba(143,216,255,.25);border-radius:3px;pointer-events:none}
 .dlg-name{display:flex;align-items:baseline;gap:10px;margin-bottom:6px}
@@ -193,7 +193,7 @@ canvas.drag{cursor:grabbing}
 @keyframes blinkD{50%{opacity:0}}
 @media(max-width:860px){
   body{overflow:auto}
-  .dlg-pt{width:116px;height:174px;bottom:120px;right:8px}
+  .dlg-pt{width:160px;height:142px;bottom:120px;right:8px}
   .dlg-box{left:8px;right:8px;min-height:104px;padding:12px 14px 16px}
   #dlg-t{font-size:15px;padding-right:0}
   .mis{top:60px;right:8px;width:min(240px,64%);max-height:calc(100% - 200px);align-items:flex-end}
@@ -279,7 +279,7 @@ canvas.drag{cursor:grabbing}
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="note" id="note" hidden></div>
     <div class="dlg" id="dlg" hidden role="dialog" aria-live="polite" aria-label="Confirmación de misión">
-      <canvas class="dlg-pt" id="dlg-cv" width="400" height="600" aria-hidden="true"></canvas>
+      <canvas class="dlg-pt" id="dlg-cv" width="540" height="480" aria-hidden="true"></canvas>
       <div class="dlg-box" id="dlg-box"><div class="dlg-name"><b id="dlg-n"></b><span id="dlg-r"></span></div><p id="dlg-t"></p><i class="dlg-more" aria-hidden="true">▼</i><span id="dlg-q"></span></div>
     </div>
   </main>

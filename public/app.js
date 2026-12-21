@@ -60,7 +60,7 @@ function skinURL(sk) {
   drawSkin(cv.getContext("2d"), sk, 4, 10);
   const u = cv.toDataURL(); skinURLs.set(sk.n, u); return u;
 }
-const skinImg = (sk) => `<img class="skin" src="${skinURL(sk)}" alt="" title="${esc(sk.n)}">`;
+const skinImg = (sk) => { const d = window.Agentes && window.Agentes.byName(sk.n); return d ? `<img class="skin cara" src="${window.Agentes.face(d)}" alt="" title="${esc(sk.n)}">` : `<img class="skin" src="${skinURL(sk)}" alt="" title="${esc(sk.n)}">`; };
 function dueChip(d) {
   if (!d) return "";
   const n = daysTo(d);
@@ -1043,7 +1043,7 @@ $("mf").addEventListener("submit", async (e) => {
 });
 
 // ---------- Diálogo de confirmación: un agente de la isla anuncia la misión ----------
-// Retrato: los seis agentes elegidos, dibujados en agentes.js.
+// Retrato: los seis agentes elegidos (imágenes en agentes/, pintadas por agentes.js).
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))))); return `rgb(${c})`; };
 const dlgQ = []; let dlgCur = null, dlgRaf = 0, dlgTyping = 0, dlgTimer = 0;
 function drawPortrait(ag, t) { window.Agentes.draw($("dlg-cv"), ag, t, reduce); }
