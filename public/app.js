@@ -44,7 +44,10 @@ const SKINS = [
   { n: "Petirrojo", p: { K: "#15161c", S: "#e6c3a0", R: "#d8303a", Y: "#ffd54a", G: "#3a8a3a" },
     s: [".KKKKK.", ".KSSSK.", ".SKSKS.", ".SSSSS.", "..SSS..", "YRRRRRY", "YRRYRRY", "YGGGGGY", ".GG.GG."] },
 ];
-const skinOf = (a) => SKINS[hash(a.url && a.url !== "#" ? a.url : `${a.repo}|${a.kind}|${a.number}|${a.title}`) % SKINS.length];
+// El equipo elegido por Daniel: solo estos seis salen en el mapa y en los avisos
+const EQUIPO = ["Bufón", "Enigma", "Pingüino", "Dos Caras", "Hielo", "Comisario"];
+const TEAM = SKINS.filter((s) => EQUIPO.includes(s.n));
+const skinOf = (a) => TEAM[hash(a.url && a.url !== "#" ? a.url : `${a.repo}|${a.kind}|${a.number}|${a.title}`) % TEAM.length];
 function drawSkin(c, sk, X, Y) {
   // X,Y: centro de los pies
   const x0 = X - 3, y0 = Y - 9;
@@ -1040,42 +1043,11 @@ $("mf").addEventListener("submit", async (e) => {
 });
 
 // ---------- Diálogo de confirmación: un agente de la isla anuncia la misión ----------
-// Retrato en vóxeles: cada píxel del personaje es un cubo con cara frontal, techo y lateral.
+// Retrato: los seis agentes elegidos, dibujados en agentes.js.
 const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))))); return `rgb(${c})`; };
-const INTROS = ["¡Misión confirmada!", "Recibido, jefe.", "Anotado en el libro de la torre.", "Entendido. Me pongo en guardia.", "Señal recibida desde la torre.", "Hecho. Nadie lo olvidará."];
 const dlgQ = []; let dlgCur = null, dlgRaf = 0, dlgTyping = 0, dlgTimer = 0;
-function drawPortrait(sk, t) {
-  const c = $("dlg-cv"), x = c.getContext("2d"), W = c.width, H = c.height;
-  x.clearRect(0, 0, W, H);
-  const rows = sk.s.slice(0, 8), S = Math.floor(Math.min((W - 40) / 7, (H - 30) / rows.length));
-  const a = 0.9 + Math.sin(t / 1400) * 0.35, D = S * 0.42, ox = Math.cos(a) * D, oy = -Math.sin(a) * D;
-  const bob = reduce ? 0 : Math.sin(t / 520) * 4;
-  const X0 = Math.round((W - 7 * S - ox) / 2), Y0 = Math.round(H - rows.length * S - 16 + bob);
-  // Fondo oscuro para separarlo del mapa, sombra en el suelo y halo holográfico
-  const bg = x.createRadialGradient(W / 2, H * 0.6, 20, W / 2, H * 0.6, W * 0.62); bg.addColorStop(0, "rgba(4,10,20,.88)"); bg.addColorStop(0.7, "rgba(4,10,20,.6)"); bg.addColorStop(1, "rgba(4,10,20,0)");
-  x.fillStyle = bg; x.fillRect(0, 0, W, H);
-  x.fillStyle = "rgba(0,0,0,.45)"; x.beginPath(); x.ellipse(W / 2, H - 8, 7 * S * 0.45, 6, 0, 0, 6.29); x.fill();
-  const g = x.createRadialGradient(W / 2, H * 0.55, 10, W / 2, H * 0.55, W * 0.6); g.addColorStop(0, "rgba(111,220,255,.20)"); g.addColorStop(1, "rgba(111,220,255,0)");
-  x.fillStyle = g; x.fillRect(0, 0, W, H);
-  const on = (r, k) => r >= 0 && r < rows.length && k >= 0 && k < 7 && rows[r][k] !== ".";
-  // Primero techos y laterales (profundidad), luego las caras frontales
-  for (let r = rows.length - 1; r >= 0; r--) for (let k = 0; k < 7; k++) {
-    if (!on(r, k)) continue;
-    const col = sk.p[rows[r][k]], px = X0 + k * S, py = Y0 + r * S;
-    if (!on(r - 1, k)) { x.fillStyle = shade(col, 0.28); x.beginPath(); x.moveTo(px, py); x.lineTo(px + ox, py + oy); x.lineTo(px + S + ox, py + oy); x.lineTo(px + S, py); x.fill(); }
-    if (!on(r, k + 1)) { x.fillStyle = shade(col, -0.45); x.beginPath(); x.moveTo(px + S, py); x.lineTo(px + S + ox, py + oy); x.lineTo(px + S + ox, py + S + oy); x.lineTo(px + S, py + S); x.fill(); }
-  }
-  for (let r = 0; r < rows.length; r++) for (let k = 0; k < 7; k++) {
-    if (!on(r, k)) continue;
-    const col = sk.p[rows[r][k]], px = X0 + k * S, py = Y0 + r * S;
-    x.fillStyle = col; x.fillRect(px, py, S, S);
-    x.fillStyle = "rgba(255,255,255,.16)"; x.fillRect(px, py, S, Math.max(2, S / 6)); // brillo
-    x.fillStyle = "rgba(0,0,0,.18)"; x.fillRect(px, py + S - Math.max(2, S / 7), S, Math.max(2, S / 7)); // sombra inferior
-  }
-  // Líneas de escaneo del holograma
-  x.fillStyle = "rgba(111,220,255,.07)"; for (let yy = ((t / 40) | 0) % 4; yy < H; yy += 4) x.fillRect(0, yy, W, 1);
-}
-function dlgLoop(t) { if (!dlgCur) return; drawPortrait(dlgCur.sk, t); dlgRaf = requestAnimationFrame(dlgLoop); }
+function drawPortrait(ag, t) { window.Agentes.draw($("dlg-cv"), ag, t, reduce); }
+function dlgLoop(t) { if (!dlgCur) return; drawPortrait(dlgCur.ag, t); dlgRaf = requestAnimationFrame(dlgLoop); }
 function announce(m) {
   dlgQ.push(m);
   if (!dlgCur) return dlgNext();
@@ -1086,14 +1058,13 @@ function dlgNext() {
   clearTimeout(dlgTimer); clearInterval(dlgTyping); cancelAnimationFrame(dlgRaf);
   const m = dlgQ.shift(), box = $("dlg");
   if (!m) { dlgCur = null; box.hidden = true; return; }
-  const sk = SKINS[hash(m.islandId || m.island) % SKINS.length], c = islColor(m.islandId || m.island);
-  dlgCur = { m, sk };
+  const AG = window.Agentes.list, ag = AG[hash(m.islandId || m.island) % AG.length];
+  dlgCur = { m, ag };
   box.classList.remove("out"); box.hidden = true; void box.offsetWidth; box.hidden = false;
-  box.style.setProperty("--c", c);
-  $("dlg-n").textContent = sk.n.toUpperCase(); $("dlg-r").textContent = `Agente de ${m.island}`;
+  box.style.setProperty("--c", ag.c);
+  $("dlg-n").textContent = ag.name.toUpperCase(); $("dlg-r").textContent = `Agente de ${m.island}`;
   $("dlg-q").textContent = dlgQ.length ? `+${dlgQ.length}` : "";
-  const intro = INTROS[hash(m.key) % INTROS.length];
-  const parts = [[intro + " " + (m.evento ? "Evento" : "Tarea") + " ", ""], [m.title, "q"], [` en ${m.island}, ${whenTxt(m).toLowerCase()}.`, ""]];
+  const parts = [[ag.intro + " " + (m.evento ? "Evento" : "Tarea") + " ", ""], [m.title, "q"], [` en ${m.island}, ${whenTxt(m).toLowerCase()}. ${ag.tail}`, ""]];
   const p = $("dlg-t"); p.innerHTML = "";
   const spans = parts.map(([txt, tag]) => { const el = document.createElement(tag || "span"); p.appendChild(el); return [el, txt]; });
   const total = parts.reduce((n, [t]) => n + t.length, 0); let i = 0;
