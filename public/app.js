@@ -716,7 +716,7 @@ function renderTags() {
     const wk = g.walkers.filter((w) => w.homes.includes(s)).map((w) => `<i>${w.w.bot ? "🤖" : "👷"} ${esc(w.w.login)}</i>`);
     const due = t.due ? `<u class="${daysTo(t.due) < 0 ? "late" : ""}">📅 ${esc(fdate(t.due))}</u>` : "";
     const meta = [due, ...ag, ...wk].join(" ");
-    return `<span class="tagline"></span><a class="tag ${t.blocked ? "b" : t.doing ? "d" : ""}" href="${esc(t.url)}" target="_blank" rel="noopener" title="${esc(t.title)}">#${t.number} ${esc(t.title)}${meta ? `<small>${meta}</small>` : ""}</a>`;
+    return `<span class="tagline"></span><span class="tag ${t.blocked ? "b" : t.doing ? "d" : ""}" title="${esc(t.title)}">#${t.number} ${esc(t.title)}${meta ? `<small>${meta}</small>` : ""}</span>`;
   }).join("");
   const kids = [...box.children];
   g.spots.forEach((s, k) => {
@@ -785,11 +785,13 @@ const TABS = ["tareas", "calendario", "isla", "registro"];
 function setTab(t) { tab = t; for (const id of TABS) $("t-" + id).setAttribute("aria-selected", String(id === t)); renderView(); }
 for (const id of TABS) $("t-" + id).addEventListener("click", () => setTab(id));
 
-const taskRow = (t, extra = "") => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><small>${extra}#${t.number}${t.assignees?.length ? " · " + esc(t.assignees.join(", ")) : ""}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small>${dueChip(t.due)}</div></div>`;
+const okBtn = (t) => `<button type="button" class="ok-btn" data-done="${esc(t.key || "")}" title="Completar" aria-label="Completar ${esc(t.title)}">✓</button>`;
+const taskRow = (t, extra = "") => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><span class="tt">${esc(t.title)}</span><small>${extra}#${t.number}${t.assignees?.length ? " · " + esc(t.assignees.join(", ")) : ""}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small>${dueChip(t.due)}</div>${okBtn(t)}</div>`;
 
 function bindHover(v) {
   v.querySelectorAll("[data-hk]").forEach((el) => { el.addEventListener("mouseenter", () => { hlKey = el.dataset.hk || null; }); el.addEventListener("mouseleave", () => { hlKey = null; }); });
   v.querySelectorAll("[data-isl]").forEach((b) => b.addEventListener("click", () => focusIsland(b.dataset.isl)));
+  v.querySelectorAll("[data-done]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); completeTask(b.dataset.done); }));
 }
 
 function renderCalendar(v) {
@@ -805,7 +807,7 @@ function renderCalendar(v) {
     const dots = list.slice(0, 4).map((t) => `<i style="background:${t.blocked ? "var(--red)" : islColor(t.isl.id)}"></i>`).join("");
     cells += `<button type="button" data-day="${ds}" class="${d.getMonth() !== m ? "out" : ""} ${ds === today ? "today" : ""} ${ds === calDay ? "sel" : ""} ${late ? "late" : ""}" aria-label="${fdate(ds, { weekday: "long", day: "numeric", month: "long" })}${list.length ? `, ${list.length} tareas` : ""}">${d.getDate()}<span class="dots">${dots}</span>${list.length > 4 ? `<span class="more">+${list.length - 4}</span>` : ""}</button>`;
   }
-  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${t.evento ? "📅 " : ""}${esc(t.title)}</a><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button>${t.hora ? " · " + esc(t.hora) : ""} · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div></div>`;
+  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><span class="tt">${t.evento ? "📅 " : ""}${esc(t.title)}</span><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button>${t.hora ? " · " + esc(t.hora) : ""} · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div>${okBtn(t)}</div>`;
   let list;
   if (calDay) {
     const l = byDay.get(calDay) || [];
@@ -943,9 +945,37 @@ function addTask(s, m) {
   isl.tasks.push({ key: m.key, repo: m.repo, repoName: (m.repo || "").split("/")[1], number: m.number, title: m.title, url: m.url, labels: m.evento ? ["evento"] : [], assignees: [], blocked: false, doing: false, due: m.due, hora: m.hora, evento: m.evento, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
   return true;
 }
+const closing = new Map();       // completadas desde la web: se ocultan aunque la caché del servidor aún las devuelva
+function dropClosed(s) {
+  for (const [k, at] of closing) {
+    if (Date.now() - at > 5 * 60e3) { closing.delete(k); continue; }
+    for (const i of s.islands) i.tasks = i.tasks.filter((t) => t.key !== k);
+  }
+}
+async function completeTask(key) {
+  if (!key || closing.has(key) || !state) return;
+  const k = state.islands.findIndex((i) => i.tasks.some((t) => t.key === key)); if (k < 0) return;
+  const isl = state.islands[k], t = isl.tasks.find((x) => x.key === key);
+  const repo = t.repo || (key.includes("/") ? key.split("#")[0] : isl.repos?.[0]);
+  closing.set(key, Date.now());
+  const undo = () => { closing.delete(key); if (!isl.tasks.includes(t)) isl.tasks.push(t); isl.done = (isl.done || []).filter((d) => d !== doneItem); state.totals = totalsOf(state); rebuild(); renderHud(); renderView(); renderMissions(); };
+  const doneItem = { type: "issue", repo, number: t.number, title: t.title, url: t.url, closedAt: new Date().toISOString() };
+  isl.tasks = isl.tasks.filter((x) => x !== t); isl.done = [doneItem, ...(isl.done || [])];
+  state.totals = totalsOf(state); rebuild(); renderHud(); renderView(); renderMissions(); flare(k);
+  try {
+    if (mode !== "demo") {
+      const res = await fetch("/api/tareas", { method: "PATCH", headers: { "content-type": "application/json", "x-dashboard-key": store.get("torre.key") || "" }, body: JSON.stringify({ repo, number: t.number }) });
+      if (res.status === 401) { undo(); $("modal").classList.add("on"); $("kin").focus(); return; }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) throw new Error(out.error || `error ${res.status}`);
+    }
+    announce({ hecha: true, title: t.title, island: isl.name, islandId: isl.id, evento: t.evento });
+  } catch (ex) { undo(); toast(`No se pudo completar «${t.title}»: ${ex.message}`, true); }
+}
 function mergePending(s) {
   pending = pending.filter((m) => Date.now() - m.at < 5 * 60e3 && !s.islands.some((i) => i.tasks.some((t) => t.key === m.key)));
   for (const m of pending) addTask(s, m);
+  dropClosed(s);
   s.totals = totalsOf(s);
 }
 function missions() {
@@ -967,12 +997,16 @@ function renderMissions() {
   $("mis-list").innerHTML = shown.map((t) => {
     const n = daysTo(t.due), c = islColor(t.isl.id);
     return `<button type="button" class="mc ${n < 0 ? "late" : n <= 1 ? "urg" : ""} ${fresh.has(t.key) ? "new" : ""}" style="--c:${c}" data-mk="${esc(t.key)}" data-mi="${esc(t.isl.id)}">
-      <small><i>${t.evento ? "📅 EVENTO" : "⚑ TAREA"}</i> · ${esc(t.isl.name)}</small><b>${esc(t.title)}</b><span class="w">${esc(whenTxt(t))}</span></button>`;
+      <small><i>${t.evento ? "📅 EVENTO" : "⚑ TAREA"}</i> · ${esc(t.isl.name)}</small><b>${esc(t.title)}</b><span class="w">${esc(whenTxt(t))}</span><span class="mc-ok" role="button" tabindex="0" data-ok="${esc(t.key)}" title="Completar" aria-label="Completar ${esc(t.title)}">✓</span></button>`;
   }).join("") + (all.length > shown.length ? `<button type="button" class="mc more" id="mis-more">+${all.length - shown.length} más en el calendario</button>` : "")
     + (all.length ? "" : `<p class="mis-empty">Sin misiones en las próximas 2 semanas.<br>Pulsa ＋ para crear una.</p>`);
   $("mis-list").querySelectorAll("[data-mk]").forEach((b) => {
     b.addEventListener("click", () => { hlKey = b.dataset.mk; focusIsland(b.dataset.mi, false); setTimeout(() => { if (hlKey === b.dataset.mk) hlKey = null; }, 4000); });
     b.addEventListener("mouseenter", () => { hlKey = b.dataset.mk; }); b.addEventListener("mouseleave", () => { hlKey = null; });
+  });
+  $("mis-list").querySelectorAll("[data-ok]").forEach((b) => {
+    const go = (e) => { e.stopPropagation(); e.preventDefault(); completeTask(b.dataset.ok); };
+    b.addEventListener("click", go); b.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") go(e); });
   });
   const more = $("mis-more"); if (more) more.addEventListener("click", () => { calDay = null; $("t-calendario").click(); });
 }
@@ -1058,13 +1092,15 @@ function dlgNext() {
   clearTimeout(dlgTimer); clearInterval(dlgTyping); cancelAnimationFrame(dlgRaf);
   const m = dlgQ.shift(), box = $("dlg");
   if (!m) { dlgCur = null; box.hidden = true; return; }
-  const AG = window.Agentes.list, ag = AG[hash(m.islandId || m.island) % AG.length];
+  const AG = window.Agentes.list, ag = m.hecha ? AG[Math.floor(Math.random() * AG.length)] : AG[hash(m.islandId || m.island) % AG.length];
   dlgCur = { m, ag };
   box.classList.remove("out"); box.hidden = true; void box.offsetWidth; box.hidden = false;
   box.style.setProperty("--c", ag.c);
-  $("dlg-n").textContent = ag.name.toUpperCase(); $("dlg-r").textContent = `Agente de ${m.island}`;
+  $("dlg-n").textContent = ag.name.toUpperCase(); $("dlg-r").textContent = m.hecha ? `Misión cumplida · ${m.island}` : `Agente de ${m.island}`;
   $("dlg-q").textContent = dlgQ.length ? `+${dlgQ.length}` : "";
-  const parts = [[ag.intro + " " + (m.evento ? "Evento" : "Tarea") + " ", ""], [m.title, "q"], [` en ${m.island}, ${whenTxt(m).toLowerCase()}. ${ag.tail}`, ""]];
+  const parts = m.hecha
+    ? [[ag.hecha + " ", ""], [m.title, "q"], [` en ${m.island}: completada. ${ag.hechaTail}`, ""]]
+    : [[ag.intro + " " + (m.evento ? "Evento" : "Tarea") + " ", ""], [m.title, "q"], [` en ${m.island}, ${whenTxt(m).toLowerCase()}. ${ag.tail}`, ""]];
   const p = $("dlg-t"); p.innerHTML = "";
   const spans = parts.map(([txt, tag]) => { const el = document.createElement(tag || "span"); p.appendChild(el); return [el, txt]; });
   const total = parts.reduce((n, [t]) => n + t.length, 0); let i = 0;

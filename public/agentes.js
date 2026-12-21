@@ -2,12 +2,12 @@
 // draw() pinta el retrato con un halo de su color, balanceo, respiración y líneas de holograma.
 window.Agentes = (() => {
 const DEF = [
-  { id: "bufon", name: "Bufón", arch: "Villano", c: "#3fdc6a", intro: "¡Ja, ja! Misión apuntada:", tail: "Que nadie diga que no avisé." },
-  { id: "enigma", name: "Enigma", arch: "Villano", c: "#b6f23a", intro: "¿Qué tiene fecha y no se escapa?", tail: "Respuesta: tu misión." },
-  { id: "pinguino", name: "Pingüino", arch: "Villano", c: "#9fb4ff", intro: "Negocio cerrado.", tail: "Puntualidad de caballero." },
-  { id: "doscaras", name: "Dos Caras", arch: "Villano", c: "#ff8a5c", intro: "Lancé la moneda y salió cara:", tail: "Esta vez, sin segunda tirada." },
-  { id: "hielo", name: "Hielo", arch: "Villano", c: "#7fe6ff", intro: "Congelado en la agenda:", tail: "Sin margen para el deshielo." },
-  { id: "comisario", name: "Comisario", arch: "Aliado", c: "#ffc35c", intro: "Recibido en comisaría.", tail: "Queda en el expediente." },
+  { id: "bufon", name: "Bufón", arch: "Villano", c: "#3fdc6a", intro: "¡Ja, ja! Misión apuntada:", tail: "Que nadie diga que no avisé.", hecha: "¡Ja, ja, ja! Se acabó la función:", hechaTail: "¡Qué aburrido es ganar siempre!" },
+  { id: "enigma", name: "Enigma", arch: "Villano", c: "#b6f23a", intro: "¿Qué tiene fecha y no se escapa?", tail: "Respuesta: tu misión.", hecha: "Acertijo resuelto:", hechaTail: "Demasiado fácil para mí." },
+  { id: "pinguino", name: "Pingüino", arch: "Villano", c: "#9fb4ff", intro: "Negocio cerrado.", tail: "Puntualidad de caballero.", hecha: "Trato cumplido, como debe ser:", hechaTail: "Apúntalo en mi cuenta de favores." },
+  { id: "doscaras", name: "Dos Caras", arch: "Villano", c: "#ff8a5c", intro: "Lancé la moneda y salió cara:", tail: "Esta vez, sin segunda tirada.", hecha: "La moneda decidió y salió cara:", hechaTail: "Esta vez la suerte estaba de tu lado." },
+  { id: "hielo", name: "Hielo", arch: "Villano", c: "#7fe6ff", intro: "Congelado en la agenda:", tail: "Sin margen para el deshielo.", hecha: "Caso cerrado y bien congelado:", hechaTail: "Ni una gota fuera de sitio." },
+  { id: "comisario", name: "Comisario", arch: "Aliado", c: "#ffc35c", intro: "Recibido en comisaría.", tail: "Queda en el expediente.", hecha: "Buen trabajo, detective:", hechaTail: "Archivo el expediente." },
 ];
 const imgs = new Map();
 const src = (d) => `agentes/${d.id}.webp`, face = (d) => `agentes/${d.id}-cara.webp`;

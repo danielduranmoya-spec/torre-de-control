@@ -3,7 +3,7 @@
 // Sin isla, va a la isla del grupo "Agenda" (un repo tuyo cuya descripción empiece por "Agenda:").
 // Protegido con la misma clave que el panel (cabecera x-dashboard-key = DASHBOARD_KEY).
 import { dashboardAllowed, json } from "../lib/auth.js";
-import { createIssue, findIsland, listIslands } from "../lib/github.js";
+import { closeIssue, createIssue, findIsland, listIslands } from "../lib/github.js";
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/, HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
 
@@ -43,6 +43,25 @@ export async function POST(request) {
         due: fecha, hora: hora || null, evento: tipo === "evento", island: isla.name, islandId: isla.id,
       },
     }, 201);
+  } catch (e) {
+    return json({ error: e.message }, 502);
+  }
+}
+
+// PATCH /api/tareas → marca una tarea como completada (cierra su issue) sin salir de la web.
+// Cuerpo JSON: { repo: "dueño/repo", number }. Solo vale para repos que son islas de la torre.
+export async function PATCH(request) {
+  if (!dashboardAllowed(request)) return json({ error: "clave incorrecta" }, 401);
+  let b;
+  try { b = await request.json(); } catch { return json({ error: "JSON no válido" }, 400); }
+  const repo = String(b?.repo || "").trim(), number = Number(b?.number);
+  if (!/^[\w.-]+\/[\w.-]+$/.test(repo) || !Number.isInteger(number) || number < 1) return json({ error: "faltan repo y número" }, 400);
+  try {
+    const islands = await listIslands();
+    const isla = islands.find((i) => i.repos.some((r) => r.toLowerCase() === repo.toLowerCase()));
+    if (!isla) return json({ error: "ese repo no es una isla de la torre" }, 403);
+    const it = await closeIssue(repo, number);
+    return json({ ok: true, tarea: { key: `${repo}#${number}`, repo, number, title: it.title, url: it.html_url, island: isla.name, islandId: isla.id, closedAt: it.closed_at } });
   } catch (e) {
     return json({ error: e.message }, 502);
   }
