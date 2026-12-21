@@ -1,0 +1,33 @@
+{
+  "_ayuda": "Cada isla es un proyecto. 'repos' son los repositorios de GitHub que alimentan sus tareas (puede haber varios o ninguno). 'tipo' cambia el aspecto: ciudad, bosque, puerto, fabrica, laboratorio, catedral, nieve o jardin. Si borras este archivo, cada repo tuyo será una isla.",
+  "islas": [
+    { "nombre": "Torre de control", "repos": ["danielduranmoya-spec/torre-de-control"], "tipo": "laboratorio" },
+    { "nombre": "CV Almendralejo", "repos": ["danielduranmoya-spec/cv-almendralejo-web"], "tipo": "ciudad" },
+    { "nombre": "CRM iZone", "repos": ["danielduranmoya-spec/crm-izone"], "tipo": "fabrica" },
+    { "nombre": "Lara Fotografías", "repos": ["danielduranmoya-spec/lara-fotografias"], "tipo": "catedral" },
+    { "nombre": "Life App", "repos": ["danielduranmoya-spec/life-app"], "tipo": "jardin" },
+    { "nombre": "La Valenciana", "repos": ["danielduranmoya-spec/web-la-valenciana"], "tipo": "puerto" },
+    { "nombre": "Santuario Brainrot", "repos": ["danielduranmoya-spec/santuario-brainrot"], "tipo": "catedral" },
+    { "nombre": "Web personal", "repos": ["danielduranmoya-spec/danielduranmoya-spec.github.io"], "tipo": "ciudad" },
+    { "nombre": "AMV Salón Barbería", "repos": ["danielduranmoya-spec/amv-salon-barberia"], "tipo": "ciudad" },
+    { "nombre": "La Duquesita", "repos": ["danielduranmoya-spec/web-la-duquesita"], "tipo": "puerto" },
+    { "nombre": "Bocatería Badulaque", "repos": ["danielduranmoya-spec/web-bocateria-badulaque"], "tipo": "puerto" },
+    { "nombre": "n8n MCP", "repos": ["danielduranmoya-spec/n8n-mcp"], "tipo": "laboratorio" },
+    { "nombre": "Demo Floristería", "repos": ["danielduranmoya-spec/web-demo-floristeria"], "tipo": "jardin" },
+    { "nombre": "Demo Abogados", "repos": ["danielduranmoya-spec/web-demo-abogados"], "tipo": "ciudad" },
+    { "nombre": "Demo Inmobiliaria", "repos": ["danielduranmoya-spec/web-demo-inmobiliaria"], "tipo": "ciudad" },
+    { "nombre": "Demo Yoga", "repos": ["danielduranmoya-spec/web-demo-yoga"], "tipo": "bosque" },
+    { "nombre": "Demo Clínica Dental", "repos": ["danielduranmoya-spec/web-demo-clinica-dental"], "tipo": "laboratorio" },
+    { "nombre": "Demo Hotel", "repos": ["danielduranmoya-spec/web-demo-hotel"], "tipo": "nieve" },
+    { "nombre": "Demo Gimnasio", "repos": ["danielduranmoya-spec/web-demo-gimnasio"], "tipo": "fabrica" },
+    { "nombre": "Demo Taller", "repos": ["danielduranmoya-spec/web-demo-taller"], "tipo": "fabrica" },
+    { "nombre": "Demo Pastelería", "repos": ["danielduranmoya-spec/web-demo-pasteleria"], "tipo": "jardin" },
+    { "nombre": "Demo Arquitectura", "repos": ["danielduranmoya-spec/web-demo-arquitectura"], "tipo": "nieve" },
+    { "nombre": "La Piel del Oso", "repos": ["danielduranmoya-spec/web-la-piel-del-oso"], "tipo": "bosque" },
+    { "nombre": "Café Joplin", "repos": ["danielduranmoya-spec/web-cafe-joplin"], "tipo": "puerto" },
+    { "nombre": "Lumbre Asador", "repos": ["danielduranmoya-spec/lumbre-asador"], "tipo": "fabrica" },
+    { "nombre": "Laja Bodega", "repos": ["danielduranmoya-spec/laja-bodega"], "tipo": "bosque" },
+    { "nombre": "Áncora Fisio", "repos": ["danielduranmoya-spec/ancora-fisio"], "tipo": "puerto" },
+    { "nombre": "Melli 3D", "repos": ["danielduranmoya-spec/melli-3d"], "tipo": "nieve" }
+  ]
+}

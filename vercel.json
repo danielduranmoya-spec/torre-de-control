@@ -1,6 +1,10 @@
 {
   "functions": {
-    "api/telegram.js": { "maxDuration": 60 },
-    "api/setup.js": { "maxDuration": 60 }
-  }
+    "api/state.js": { "maxDuration": 30, "includeFiles": "islas.json" },
+    "api/telegram.js": { "maxDuration": 60, "includeFiles": "islas.json" },
+    "api/setup.js": { "maxDuration": 60, "includeFiles": "islas.json" },
+    "api/recordatorio.js": { "maxDuration": 60, "includeFiles": "islas.json" },
+    "api/github-webhook.js": { "includeFiles": "islas.json" }
+  },
+  "crons": [{ "path": "/api/recordatorio", "schedule": "0 7 * * *" }]
 }

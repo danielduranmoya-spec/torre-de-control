@@ -25,7 +25,8 @@ export async function GET(request) {
         ["tareas", "Tareas pendientes (opcional: isla)"],
         ["bloqueos", "Lo que está atascado"],
         ["hechas", "Lo terminado en 7 días"],
-        ["nueva", "Crear tarea: isla título"],
+        ["calendario", "Fechas límite próximas"],
+        ["nueva", "Crear tarea: isla título [@AAAA-MM-DD]"],
         ["hecha", "Cerrar tarea: isla número"],
       ].map(([command, description]) => ({ command, description })),
     });

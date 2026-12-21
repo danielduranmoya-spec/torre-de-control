@@ -1,7 +1,8 @@
 // POST /api/telegram → mensajes que le escribes al bot.
 import { json, safeEqual } from "../lib/auth.js";
 import { send, esc } from "../lib/telegram.js";
-import { readState, createIssue, closeIssue, resolveRepo } from "../lib/github.js";
+import { readState, createIssue, closeIssue, resolveRepo, findIsland } from "../lib/github.js";
+import { agenda, fecha } from "../lib/agenda.js";
 import { askClaude } from "../lib/claude.js";
 
 const HELP = `<b>Torre de control</b> en línea.
@@ -10,17 +11,21 @@ const HELP = `<b>Torre de control</b> en línea.
 /tareas [isla] · tareas pendientes
 /bloqueos · lo que está atascado
 /hechas · lo terminado en 7 días
-/nueva isla título · crea una tarea
+/calendario · fechas límite próximas
+/nueva isla título [@2026-12-31] · crea una tarea
 /hecha isla número · cierra una tarea
 O escríbeme lo que quieras y te respondo con el estado real.`;
 
-const line = (t) => `• <a href="${esc(t.url)}">#${t.number}</a> ${esc(t.title)}${t.blocked ? " 🚧" : t.doing ? " ⏳" : ""}`;
+const line = (t) => `• <a href="${esc(t.url)}">#${t.number}</a> ${esc(t.title)}${t.blocked ? " 🚧" : t.doing ? " ⏳" : ""}${t.due ? ` 📅 ${fecha(t.due)}` : ""}`;
 
 function estado(s) {
   const T = s.totals;
-  const top = s.islands
+  const active = s.islands.filter((i) => i.tasks.length || i.agents.length || i.done.length);
+  const top = active
+    .sort((a, b) => b.tasks.length - a.tasks.length)
+    .slice(0, 15)
     .map((i) => `<b>${esc(i.name)}</b>: ${i.tasks.length} pendientes · ${i.agents.length} agentes · ${i.done.length} hechas`)
-    .join("\n");
+    .join("\n") + (active.length > 15 ? `\n…y ${active.length - 15} islas más` : "") + (s.islands.length > active.length ? `\n${s.islands.length - active.length} islas en calma` : "");
   return `🗼 <b>Estado</b>\n${T.open} pendientes · ${T.blocked} bloqueos · ${T.agents} agentes activos · ${T.done7d}/${s.weeklyGoal} hechas esta semana\n\n${top}`;
 }
 
@@ -37,11 +42,13 @@ async function handle(text, s, replyTo) {
     case "/estado":
       return estado(s);
     case "/islas":
-      return s.islands.map((i) => `🏝 <a href="${esc(i.url)}">${esc(i.id)}</a> · ${i.tasks.length} tareas`).join("\n") || "No hay islas.";
+      return s.islands.map((i) => `🏝 ${i.url ? `<a href="${esc(i.url)}">${esc(i.name)}</a>` : esc(i.name)} <code>${esc(i.id)}</code> · ${i.tasks.length} tareas`).join("\n") || "No hay islas.";
+    case "/calendario":
+      return agenda(s, Number(arg) || 30);
     case "/tareas": {
-      const id = arg ? resolveRepo(arg, s.islands) : null;
-      const islands = id ? s.islands.filter((i) => i.id === id) : s.islands;
-      if (arg && !islands.length) return `No encuentro la isla «${esc(arg)}».`;
+      const one = arg ? findIsland(arg, s.islands) : null;
+      if (arg && !one) return `No encuentro la isla «${esc(arg)}». Mira los nombres con /islas.`;
+      const islands = one ? [one] : s.islands;
       return (
         islands
           .filter((i) => i.tasks.length)
@@ -60,9 +67,13 @@ async function handle(text, s, replyTo) {
     case "/nueva": {
       const [isla, ...words] = rest;
       const repo = resolveRepo(isla, s.islands);
-      if (!repo || !words.length) return "Uso: /nueva isla título de la tarea";
-      const issue = await createIssue(repo, words.join(" "), "Creada desde Telegram (torre de control).");
-      return `🆕 Tarea creada en <b>${esc(repo)}</b>: <a href="${esc(issue.html_url)}">#${issue.number} ${esc(issue.title)}</a>`;
+      const dueWord = words.find((w) => /^@\d{4}-\d{2}-\d{2}$/.test(w));
+      const title = words.filter((w) => w !== dueWord).join(" ");
+      if (!repo || !title) return "Uso: /nueva isla título de la tarea [@2026-12-31]";
+      const due = dueWord?.slice(1);
+      const body = `Creada desde Telegram (torre de control).${due ? `\n\nFecha límite: ${due}` : ""}`;
+      const issue = await createIssue(repo, title, body);
+      return `🆕 Tarea creada en <b>${esc(repo)}</b>: <a href="${esc(issue.html_url)}">#${issue.number} ${esc(issue.title)}</a>${due ? `\n📅 Vence el ${fecha(due)}` : ""}`;
     }
     case "/hecha": {
       const [isla, num] = rest;
