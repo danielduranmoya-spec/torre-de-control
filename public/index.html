@@ -120,9 +120,10 @@ canvas.drag{cursor:grabbing}
 .tag.hl{background:#123a58;border-color:var(--cyan)}
 .back{position:absolute;left:12px;top:12px;z-index:3;display:none;align-items:center;gap:8px;background:rgba(9,25,42,.92);border:1px solid rgba(111,220,255,.45);border-radius:8px;padding:8px 14px;color:var(--ink);cursor:pointer;min-height:44px;font-weight:600}
 .zoomed .back{display:flex}
+.zoomed .toast{top:66px}
 .zb{position:absolute;right:12px;bottom:58px;display:flex;flex-direction:column;gap:4px;z-index:2}
 .mapbtn{width:40px;height:40px;background:rgba(9,25,42,.9);border:1px solid rgba(111,220,255,.35);border-radius:8px;color:var(--ink);cursor:pointer;font:600 18px/1 "Chakra Petch"}
-.toast{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:6px;z-index:3;max-width:min(360px,70%)}
+.toast{position:absolute;left:12px;top:12px;display:flex;flex-direction:column;gap:6px;z-index:3;max-width:min(360px,70%)}
 .toast div{background:rgba(9,25,42,.94);border:1px solid var(--line);border-left:3px solid var(--green);padding:8px 12px;border-radius:6px;font-size:14px;animation:in .3s ease-out}
 .toast div.b{border-left-color:var(--red)}
 @keyframes in{from{opacity:0;transform:translateY(-6px)}}
@@ -133,8 +134,49 @@ canvas.drag{cursor:grabbing}
 .modal form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(380px,92vw)}
 .modal h2{margin:0 0 6px;font-size:20px}.modal p{color:var(--dim);margin:0 0 12px;font-size:14px}
 .modal input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#081422;font-size:16px;margin-bottom:12px}
+/* Misiones: avisos a la derecha del mapa */
+.mis{position:absolute;right:12px;top:12px;width:290px;max-height:calc(100% - 210px);display:flex;flex-direction:column;z-index:3;pointer-events:none}
+.mis>header{pointer-events:auto;display:flex;align-items:center;gap:8px;background:linear-gradient(180deg,rgba(10,30,50,.94),rgba(9,25,42,.9));border:1px solid rgba(111,220,255,.4);border-radius:8px;padding:5px 6px 5px 12px;box-shadow:0 0 14px rgba(111,220,255,.12)}
+.mis>header b{flex:1;font:11px/1 "Silkscreen",monospace;letter-spacing:.08em;color:var(--cyan)}
+#mis-n{font:600 12px/1 "Chakra Petch";background:#12314b;color:var(--ink);padding:3px 7px;border-radius:99px}#mis-n.u{background:var(--red);color:#fff}
+.mis .mapbtn{width:32px;height:32px;font-size:16px}
+#mis-list{display:none;flex-direction:column;gap:6px;overflow:auto;margin-top:6px;padding:2px 2px 4px;pointer-events:auto;scrollbar-width:thin}
+.mis.open #mis-list{display:flex}
+.mc{display:block;width:100%;text-align:left;background:rgba(9,25,42,.93);border:1px solid rgba(111,220,255,.22);border-left:3px solid var(--c,var(--cyan2));border-radius:6px;padding:7px 10px;color:var(--ink);cursor:pointer;animation:in .3s ease-out;font:inherit}
+.mc:hover,.mc:focus-visible{border-color:rgba(111,220,255,.6);border-left-color:var(--c);outline:none;background:rgba(14,38,60,.96)}
+.mc small{display:block;font:9px/1.5 "Silkscreen",monospace;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mc small i{font-style:normal;color:var(--c)}
+.mc b{display:block;font-weight:600;font-size:14px;line-height:1.25;overflow-wrap:anywhere}
+.mc .w{display:block;font-size:12px;color:var(--cyan);margin-top:2px}.mc .w::first-letter{text-transform:uppercase}
+.mc.urg .w{color:var(--amber)}.mc.late .w{color:var(--red)}
+.mc.urg{animation:in .3s ease-out,pulse 2.2s ease-in-out infinite}
+.mc.late{border-color:rgba(255,90,78,.45);animation:in .3s ease-out,pulseR 2.2s ease-in-out infinite}
+.mc.new{animation:newm 1s ease-out 3;border-color:var(--cyan)}
+.mc.more{text-align:center;font-size:12px;color:var(--cyan);border-left-color:var(--line)}
+.mis-empty{margin:0;background:rgba(9,25,42,.88);border:1px dashed var(--line);border-radius:6px;padding:10px;font-size:13px;color:var(--dim);text-align:center}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 rgba(255,195,92,0)}50%{box-shadow:0 0 14px rgba(255,195,92,.45)}}
+@keyframes pulseR{0%,100%{box-shadow:0 0 0 rgba(255,90,78,0)}50%{box-shadow:0 0 16px rgba(255,90,78,.55)}}
+@keyframes newm{0%{background:#2a6a92;box-shadow:0 0 22px rgba(111,220,255,.9);transform:translateX(-6px)}100%{background:rgba(9,25,42,.93);box-shadow:0 0 0 rgba(111,220,255,0);transform:none}}
+.cal-h .calnew{min-height:40px;padding:0 12px;margin-left:auto;font-size:13px}
+.addhere{width:100%;margin-top:8px}
+.modal form.mf{width:min(440px,94vw);max-height:92vh;overflow:auto}
+.mf label{display:block;font-size:13px;color:var(--dim);margin-bottom:4px}
+.mf select,.mf textarea{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#081422;font-size:16px;margin-bottom:12px;color:var(--ink);font-family:inherit}
+.mf textarea{min-height:64px;resize:vertical}
+.mf .row{display:grid;grid-template-columns:1fr 120px;gap:10px}
+.mf .seg{display:flex;gap:6px;margin-bottom:12px}
+.mf .seg label{flex:1;margin:0;cursor:pointer}
+.mf .seg input{position:absolute;opacity:0;width:1px;height:1px}
+.mf .seg span{display:block;text-align:center;padding:9px;border:1px solid var(--line);border-radius:8px;background:#0b1a2a;color:var(--dim);font-weight:600}
+.mf .seg input:checked+span{border-color:var(--cyan2);background:#0f2b42;color:var(--ink)}
+.mf .seg input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:2px}
+.mf .acts{display:flex;gap:8px;justify-content:flex-end}
+#mf-err{color:var(--red);font-size:13px;min-height:1em;margin:0 0 8px}
 @media(max-width:860px){
   body{overflow:auto}
+  .mis{top:60px;right:8px;width:min(240px,64%);max-height:calc(100% - 200px);align-items:flex-end}
+  .mis>header{padding-left:10px}.mis>header b{font-size:0}.mis>header b::before{content:"⚑";font-size:14px}
+  .mis.open{align-items:stretch}
+  .toast{top:60px;max-width:min(300px,60%)}
   .app{grid-template-columns:1fr;grid-template-rows:72vh auto;height:auto}
   main{grid-row:1;min-height:460px}
   aside{grid-row:2;border-right:none;border-top:1px solid var(--line);height:auto}
@@ -146,7 +188,7 @@ canvas.drag{cursor:grabbing}
   .note{max-width:none;right:62px}
   .back{top:auto;bottom:58px}
 }
-@media(prefers-reduced-motion:reduce){.toast div,.crest .sig{animation:none}}
+@media(prefers-reduced-motion:reduce){.toast div,.crest .sig,.mc{animation:none!important}}
 </style>
 </head>
 <body>
@@ -207,7 +249,11 @@ canvas.drag{cursor:grabbing}
       <div class="g hide"><span>Trabajadores</span><b id="d-wk">0</b></div>
       <div class="g hide"><span>Hechas 7d</span><svg id="wave" width="100" height="22" viewBox="0 0 100 22"></svg><b id="d-dn">0</b></div>
     </div>
-    <div class="toast" id="toast"></div>
+    <section class="mis" id="mis" aria-label="Misiones">
+      <header><b>MISIONES</b><span id="mis-n">0</span><button class="mapbtn" id="mis-add" type="button" aria-label="Nueva misión" title="Nueva tarea o evento">＋</button><button class="mapbtn" id="mis-min" type="button" aria-label="Mostrar u ocultar misiones" aria-expanded="true">–</button></header>
+      <div id="mis-list"></div>
+    </section>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="note" id="note" hidden></div>
   </main>
 </div>
@@ -216,6 +262,27 @@ canvas.drag{cursor:grabbing}
   <p>Este panel está protegido. Escribe la clave que pusiste en DASHBOARD_KEY.</p>
   <input type="password" id="kin" autocomplete="current-password" aria-label="Clave">
   <button class="btn" type="submit">Entrar</button>
+</form></div>
+
+<div class="modal" id="mmodal"><form id="mf" class="mf" autocomplete="off">
+  <h2>Nueva misión</h2>
+  <p>Se guarda como issue en el repo de la isla y aparece en el calendario y en Misiones.</p>
+  <label for="mf-t">Título</label>
+  <input id="mf-t" name="titulo" maxlength="200" required placeholder="Ej.: Entregar práctica de subredes">
+  <div class="seg" role="radiogroup" aria-label="Tipo">
+    <label><input type="radio" name="tipo" value="tarea" checked><span>⚑ Tarea</span></label>
+    <label><input type="radio" name="tipo" value="evento"><span>📅 Evento</span></label>
+  </div>
+  <div class="row">
+    <div><label for="mf-f">Fecha</label><input id="mf-f" name="fecha" type="date" required></div>
+    <div><label for="mf-h">Hora (opcional)</label><input id="mf-h" name="hora" type="time"></div>
+  </div>
+  <label for="mf-i">Isla</label>
+  <select id="mf-i" name="isla"></select>
+  <label for="mf-n">Nota (opcional)</label>
+  <textarea id="mf-n" name="nota" maxlength="2000"></textarea>
+  <p id="mf-err" role="alert"></p>
+  <div class="acts"><button class="btn ghost" type="button" id="mf-cancel">Cancelar</button><button class="btn" type="submit" id="mf-ok">Crear misión</button></div>
 </form></div>
 
 <script src="app.js"></script>
