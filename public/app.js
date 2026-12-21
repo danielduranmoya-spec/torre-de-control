@@ -14,6 +14,50 @@ const daysTo = (d) => Math.round((new Date(d + "T00:00:00") - new Date(todayStr(
 const fdate = (d, o = { day: "numeric", month: "short" }) => new Date(d + "T12:00:00").toLocaleDateString("es-ES", o);
 const islColor = (id) => `hsl(${hash(id) % 360} 75% 64%)`;
 const WCOL = ["#ff8f6b", "#b98cff", "#7de39b", "#f0d36b", "#6fb8ff", "#ff7fb5"];
+// Aspectos de los agentes: personajes pixel art propios inspirados en los arquetipos de Gotham.
+// Cada agente recibe uno fijo según su PR o workflow. Los apodos son solo internos.
+const SKINS = [
+  { n: "Bufón", p: { G: "#3fae4a", W: "#f2f2ee", K: "#111318", R: "#d8303a", P: "#6a3aa0", O: "#e08a2a" },
+    s: [".GGGGG.", "GGWWWGG", ".WKWKW.", ".WRRRW.", "..WWW..", ".PPOPP.", "PPPOPPP", ".PPPPP.", ".PP.PP."] },
+  { n: "Enigma", p: { H: "#2d7a34", P: "#6a3aa0", S: "#e6c3a0", K: "#111318", G: "#4cc152", Y: "#ffd54a" },
+    s: ["..HHH..", ".HPPPH.", "HHHHHHH", ".SKSKS.", ".SSSSS.", ".GGYGG.", "GGGYGGG", ".GGGGG.", ".GG.GG."] },
+  { n: "Pingüino", p: { K: "#15161c", S: "#e8d2c0", N: "#d99a6c", O: "#ffc35c", W: "#f2f2ee" },
+    s: ["..KKK..", "..KKK..", ".KKKKK.", ".SKSOS.", "..SNS..", ".KWWWK.", "KKWWWKK", ".KKKKK.", "..O.O.."] },
+  { n: "Gata", p: { K: "#1a1a24", Y: "#ffd54a", S: "#e6c3a0", V: "#3a2a4a" },
+    s: [".K...K.", ".KK.KK.", ".KKKKK.", ".KYKYK.", ".KSSSK.", "..KKK..", ".KVVVK.", ".KKKKK.", ".KK.KK."] },
+  { n: "Espantapájaros", p: { B: "#4a3a22", L: "#c9a36a", K: "#1a1208", T: "#6b4f2a" },
+    s: ["..BBB..", "BBBBBBB", ".LLLLL.", ".LKLKL.", ".LKKKL.", "..LLL..", ".BTTTB.", "BTTTTTB", ".T.T.T."] },
+  { n: "Dos Caras", p: { K: "#15161c", S: "#e6c3a0", R: "#8a3a5a", W: "#e8e8ee", G: "#7a7f8a" },
+    s: ["..KKG..", ".SSSRR.", ".SKSKR.", ".SSSRR.", "..SSR..", ".KKWWW.", "KKKWWWW", ".KKWWW.", ".KK.WW."] },
+  { n: "Hiedra", p: { R: "#c8402a", V: "#7fc46a", K: "#1a2a14", L: "#2f8a3a" },
+    s: [".RRRRR.", "RRVVVRR", "RVKVKVR", "RVVVVVR", "..VVV..", ".LLLLL.", "LLLLLLL", ".LLLLL.", "..L.L.."] },
+  { n: "Hielo", p: { C: "#bfeaff", R: "#ff4a4a", S: "#c8d4e0", A: "#5a8fc8" },
+    s: [".CCCCC.", "CCCCCCC", "CRSSSRC", "CSSSSSC", ".CCCCC.", ".AAAAA.", "AAAAAAA", ".AAAAA.", ".AA.AA."] },
+  { n: "Coloso", p: { K: "#1c1c24", W: "#e8e8ee", S: "#c79a76", A: "#3a3a44", T: "#5ad46a" },
+    s: [".KKKKK.", "KKWKWKK", "KKKKKKK", ".KSSSK.", "..KTK..", "SAAAAAS", "SAAAAAS", ".AAAAA.", ".AA.AA."] },
+  { n: "Arlequín", p: { R: "#d8303a", B: "#2a3a8a", W: "#f2f2ee", K: "#111318" },
+    s: ["RR...BB", ".RWWWB.", ".WKWKW.", ".WWRWW.", "..WWW..", ".RRKKK.", "RRRKKKK", ".RRKKK.", ".RR.KK."] },
+  { n: "Mayordomo", p: { G: "#b8bcc4", S: "#e6c3a0", K: "#15161c", W: "#f2f2ee" },
+    s: [".GGGGG.", ".GSSSG.", ".SKSKS.", ".SGGGS.", "..SSS..", ".KWKWK.", "KKKWKKK", ".KKKKK.", ".KK.KK."] },
+  { n: "Comisario", p: { G: "#b8bcc4", S: "#e6c3a0", K: "#15161c", T: "#b28a5a" },
+    s: [".GGGGG.", ".SSSSS.", ".GKSKG.", ".SGGGS.", "..SSS..", ".TTTTT.", "TTTTTTT", ".TTTTT.", ".TT.TT."] },
+  { n: "Petirrojo", p: { K: "#15161c", S: "#e6c3a0", R: "#d8303a", Y: "#ffd54a", G: "#3a8a3a" },
+    s: [".KKKKK.", ".KSSSK.", ".SKSKS.", ".SSSSS.", "..SSS..", "YRRRRRY", "YRRYRRY", "YGGGGGY", ".GG.GG."] },
+];
+const skinOf = (a) => SKINS[hash(a.url && a.url !== "#" ? a.url : `${a.repo}|${a.kind}|${a.number}|${a.title}`) % SKINS.length];
+function drawSkin(c, sk, X, Y) {
+  // X,Y: centro de los pies
+  const x0 = X - 3, y0 = Y - 9;
+  sk.s.forEach((row, r) => { for (let k = 0; k < 7; k++) { const ch = row[k]; if (ch !== ".") { c.fillStyle = sk.p[ch]; c.fillRect(x0 + k, y0 + r, 1, 1); } } });
+}
+const skinURLs = new Map();
+function skinURL(sk) {
+  if (skinURLs.has(sk.n)) return skinURLs.get(sk.n);
+  const cv = document.createElement("canvas"); cv.width = 9; cv.height = 11;
+  drawSkin(cv.getContext("2d"), sk, 4, 10);
+  const u = cv.toDataURL(); skinURLs.set(sk.n, u); return u;
+}
+const skinImg = (sk) => `<img class="skin" src="${skinURL(sk)}" alt="" title="${esc(sk.n)}">`;
 function dueChip(d) {
   if (!d) return "";
   const n = daysTo(d);
@@ -46,16 +90,7 @@ function demoState() {
       I("La Valenciana", "puerto", [["Carta de helados", { due: 8 }], ["Mapa de la tienda"]], [["pr", "Carta con filtros", "claude", 1]], [], [["Logo vectorial", 90]]),
       I("Santuario Brainrot", "catedral", [], [], [], [["Vídeo de presentación", 120]]),
       I("Web personal", "ciudad", [["Caso de estudio Melli", { due: 11 }]], [], [], [["Modo oscuro", 20]]),
-      I("AMV Salón Barbería", "bosque", [["Reservas con depósito", { b: true }], ["Reseñas de Google", { due: 7 }]], [["workflow", "Tests de reservas", "github-actions"]], [], []),
-      I("La Duquesita", "puerto", [], [], [], []),
-      I("Bocatería Badulaque", "fabrica", [["Pedidos por WhatsApp", { a: ["daniel"], due: 1 }]], [], [["daniel", [1]]], []),
-      I("Demo Floristería", "jardin", [], [], [], []),
-      I("Demo Hotel", "nieve", [["Motor de reservas", { due: 20 }]], [], [], []),
-      I("Demo Gimnasio", "fabrica", [], [], [], []),
-      I("La Piel del Oso", "bosque", [], [], [], []),
-      I("Laja Bodega", "nieve", [["Botella 3D más ligera", { d: true }]], [["pr", "Comprimir texturas", "claude", 1]], [], []),
       I("Melli 3D", "laboratorio", [], [], [], [["Abeja guiada por scroll", 60]]),
-      I("Áncora Fisio", "jardin", [], [], [], []),
     ],
   };
 }
@@ -455,7 +490,7 @@ function rebuild() {
       const c = homes[0] ? [homes[0].x + 5, homes[0].y + 3] : g.centers[Math.floor(R() * g.centers.length)];
       return { w, homes, x: c[0], y: c[1], tx: c[0], ty: c[1], wait: 0, col: w.bot ? "#6fdcff" : WCOL[hash(w.login) % WCOL.length], ph: R() * 6 };
     });
-    g.drones = isl.agents.slice(0, 8).map((a, j) => ({ a, link: (a.tasks || []).map(spotOf).find(Boolean) || null, ang: (j / Math.max(1, isl.agents.length)) * 6.28, rad: 16 * g.r + 6 + R() * 8, sp: 0.006 + R() * 0.006, off: (R() - 0.5) * 6, wx: 0, wy: 0 }));
+    g.drones = isl.agents.slice(0, 8).map((a, j) => ({ a, skin: skinOf(a), link: (a.tasks || []).map(spotOf).find(Boolean) || null, ang: (j / Math.max(1, isl.agents.length)) * 6.28, rad: 16 * g.r + 6 + R() * 8, sp: 0.006 + R() * 0.006, off: (R() - 0.5) * 6, wx: 0, wy: 0 }));
     return g;
   });
   layout();
@@ -529,23 +564,25 @@ function drawIsland(i, t) {
   for (const dr of g.drones) {
     let X, Y;
     if (dr.link) {
-      X = Math.round(p.x + dr.link.x + dr.off + Math.sin(t / 700 + dr.ang) * 2); Y = Math.round(p.y + dr.link.top - 10 + Math.sin(t / 380 + dr.ang) * 1.5);
-      const roof = p.y + dr.link.top + 2;
+      X = Math.round(p.x + dr.link.x + (dr.off < 0 ? -9 : 9) + Math.sin(t / 700 + dr.ang) * 1.5); Y = Math.round(p.y + dr.link.top + 3 + Math.sin(t / 380 + dr.ang) * 1.5);
+      // Haz de trabajo desde las manos del personaje hacia su edificio
+      const bx = p.x + dr.link.x, by = p.y + dr.link.top + 6;
       ctx.globalCompositeOperation = "lighter";
-      ctx.fillStyle = `rgba(111,220,255,${(0.16 + 0.08 * Math.sin(t / 120 + dr.ang)).toFixed(2)})`;
-      ctx.beginPath(); ctx.moveTo(X, Y + 2); ctx.lineTo(X - 4, roof); ctx.lineTo(X + 5, roof); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = `rgba(111,220,255,${(0.18 + 0.1 * Math.sin(t / 120 + dr.ang)).toFixed(2)})`;
+      ctx.beginPath(); ctx.moveTo(X + (X < bx ? 3 : -3), Y - 3); ctx.lineTo(bx, by - 4); ctx.lineTo(bx, by + 4); ctx.closePath(); ctx.fill();
       ctx.globalCompositeOperation = "source-over";
     } else {
       if (!reduce) dr.ang += dr.sp;
       X = Math.round(p.x + Math.cos(dr.ang) * dr.rad); Y = Math.round(p.y - 22 + Math.sin(dr.ang) * dr.rad * 0.4 + Math.sin(t / 400 + dr.ang) * 2);
       ctx.fillStyle = "rgba(111,220,255,0.12)"; ctx.fillRect(X, Y + 3, 1, 10);
     }
-    const col = dr.a.kind === "workflow" ? "#ffc35c" : dr.a.bot ? "#6fdcff" : "#e6f4ff";
-    ctx.fillStyle = "#0d1a26"; ctx.fillRect(X - 3, Y, 7, 2);
-    ctx.fillStyle = col; ctx.fillRect(X - 2, Y, 5, 1);
-    const rot = Math.floor(t / 70) % 2; ctx.fillStyle = "#9fb8c8"; ctx.fillRect(X - 4, Y - 1, rot ? 3 : 1, 1); ctx.fillRect(X + 3 - (rot ? 2 : 0), Y - 1, rot ? 3 : 1, 1);
-    if (Math.floor(t / 500 + dr.ang) % 2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(X, Y + 1, 1, 1); }
-    dr.wx = X; dr.wy = Y - 2;
+    // Personaje con propulsores: pies en Y+1, halo según el tipo de agente
+    const halo = dr.a.kind === "workflow" ? "255,195,92" : "111,220,255";
+    ctx.fillStyle = `rgba(${halo},0.35)`; ctx.fillRect(X - 4, Y + 3, 9, 1); ctx.fillStyle = `rgba(${halo},0.18)`; ctx.fillRect(X - 3, Y + 4, 7, 1);
+    drawSkin(ctx, dr.skin, X, Y + 1);
+    if (Math.floor(t / 90 + dr.ang) % 2) { ctx.fillStyle = "#ffc35c"; ctx.fillRect(X - 2, Y + 1, 1, 1); ctx.fillRect(X + 2, Y + 1, 1, 1); }
+    else { ctx.fillStyle = "#ff7a3a"; ctx.fillRect(X - 2, Y + 1, 1, 2); ctx.fillRect(X + 2, Y + 1, 1, 2); }
+    dr.wx = X; dr.wy = Y - 10;
   }
 }
 
@@ -668,7 +705,7 @@ function renderTags() {
   // Cada edificio lleva su tarea y quién trabaja en ella (agentes y personas).
   box.innerHTML = g.spots.map((s) => {
     const t = s.task;
-    const ag = g.drones.filter((d) => d.link === s).map((d) => `<b>🤖 ${d.a.kind === "pr" ? "PR #" + d.a.number + " " : ""}${esc(d.a.by || "")}</b>`);
+    const ag = g.drones.filter((d) => d.link === s).map((d) => `<b>${skinImg(d.skin)} ${esc(d.skin.n)} · ${d.a.kind === "pr" ? "PR #" + d.a.number : "workflow"}</b>`);
     const wk = g.walkers.filter((w) => w.homes.includes(s)).map((w) => `<i>${w.w.bot ? "🤖" : "👷"} ${esc(w.w.login)}</i>`);
     const due = t.due ? `<u class="${daysTo(t.due) < 0 ? "late" : ""}">📅 ${esc(fdate(t.due))}</u>` : "";
     const meta = [due, ...ag, ...wk].join(" ");
@@ -804,7 +841,7 @@ function renderView() {
     v.innerHTML = `<div class="isl"><h2>${esc(i.name)}</h2><p>${BIOMES[tipoOf(i)].label} · ${i.repos?.length ? i.repos.map((r) => `<a href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${esc(r.split("/")[1])}</a>`).join(", ") : "sin repositorio"}</p>
       <div class="tools"><button class="btn ghost" id="zoomme" type="button">${view === "island" ? "Ver toda la bahía" : "Ver de cerca en el mapa"}</button></div>
       <div class="stats"><div><b>${i.tasks.length}</b><span>pendientes</span></div><div><b style="color:var(--red)">${i.tasks.filter((t) => t.blocked).length}</b><span>bloqueos</span></div><div><b style="color:var(--cyan)">${i.agents.length}</b><span>agentes</span></div><div><b style="color:var(--green)">${i.done.length}</b><span>hechas 7d</span></div></div>
-      <h3>Agentes</h3>${i.agents.map((a) => { const t = (a.tasks || []).map((k) => i.tasks.find((x) => x.key === k)).find(Boolean); return `<div class="who" data-hk="${esc(t ? t.key : "")}"><i style="background:${a.kind === "workflow" ? "#ffc35c" : a.bot ? "#6fdcff" : "#e6f4ff"}"></i><div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${a.kind === "workflow" ? "Workflow en marcha" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}${t ? ` · trabaja en #${t.number} ${esc(t.title)}` : ""}</small></div></div>`; }).join("") || `<p class="empty">Ningún agente activo. Una PR que diga «Closes #12» aparece como dron sobre la tarea 12.</p>`}
+      <h3>Agentes</h3>${i.agents.map((a) => { const t = (a.tasks || []).map((k) => i.tasks.find((x) => x.key === k)).find(Boolean); const sk = skinOf(a); return `<div class="who" data-hk="${esc(t ? t.key : "")}">${skinImg(sk)}<div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${esc(sk.n)} · ${a.kind === "workflow" ? "Workflow en marcha" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}${t ? ` · trabaja en #${t.number} ${esc(t.title)}` : ""}</small></div></div>`; }).join("") || `<p class="empty">Ningún agente activo. Una PR que diga «Closes #12» aparece como un personaje volando sobre la tarea 12.</p>`}
       <h3>Trabajadores</h3>${i.workers.map((w) => `<div class="who" data-hk="${esc(w.taskKeys?.[0] || "")}"><i style="background:${w.bot ? "#6fdcff" : WCOL[hash(w.login) % WCOL.length]}"></i><div>${w.bot ? "🤖 " : ""}${esc(w.login)}<small>${esc(w.doing.join(" · ") || w.tasks + " tareas")}</small></div></div>`).join("") || `<p class="empty">Nadie asignado. Asigna issues en GitHub para verlos trabajar en la isla.</p>`}
       <h3>Pendientes</h3>${i.tasks.map((t) => taskRow(t, linkOf(t).length ? "🤖 " : "")).join("") || `<p class="empty">Sin tareas.</p>`}
       <h3>Terminadas esta semana</h3>${i.done.map((d) => `<div class="task"><span class="dot ok"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${d.type === "pr" ? "PR " : "#"}${d.number} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada aún.</p>`}</div>`;
