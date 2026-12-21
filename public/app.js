@@ -71,13 +71,13 @@ function demoState() {
   const iso = (h) => new Date(now - h * 3600e3).toISOString();
   const day = (n) => ymd(new Date(now + n * 864e5));
   let seq = 0;
-  const I = (name, tipo, tasks, agents, workers, done) => {
+  const I = (name, tipo, tasks, agents, workers, done, grupo = "Proyectos") => {
     const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
     const repo = "demo/" + id;
     const T = tasks.map(([title, o = {}], k) => ({ key: `${repo}#${k + 1}`, repo, repoName: id, number: k + 1, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), due: o.due != null ? day(o.due) : null, createdAt: iso(200 - k), updatedAt: iso(k) }));
     const A = agents.map(([kind, title, by, link]) => ({ kind, repo, title, by, bot: /claude|bot|actions/.test(by), number: 40 + ++seq, url: "#", tasks: link ? [`${repo}#${link}`] : [] }));
     const W = workers.map(([login, keys]) => ({ login, bot: /claude/.test(login), tasks: keys.length, doing: keys.map((k) => `#${k} ${tasks[k - 1][0]}`), taskKeys: keys.map((k) => `${repo}#${k}`) }));
-    return { id, name, tipo, repos: [repo], url: "#", description: "Proyecto de ejemplo", tasks: T, agents: A, workers: W, done: done.map(([t, h], k) => ({ number: 90 + k, repo, title: t, url: "#", type: "issue", closedAt: iso(h) })) };
+    return { id, name, tipo, grupo, repos: [repo], url: "#", description: "Proyecto de ejemplo", tasks: T, agents: A, workers: W, done: done.map(([t, h], k) => ({ number: 90 + k, repo, title: t, url: "#", type: "issue", closedAt: iso(h) })) };
   };
   return {
     demo: true, generatedAt: new Date().toISOString(), weeklyGoal: 10, bot: null, rate: { remaining: 4980, limit: 5000 }, errors: [],
@@ -91,6 +91,8 @@ function demoState() {
       I("Santuario Brainrot", "catedral", [], [], [], [["Vídeo de presentación", 120]]),
       I("Web personal", "ciudad", [["Caso de estudio Melli", { due: 11 }]], [], [], [["Modo oscuro", 20]]),
       I("Melli 3D", "laboratorio", [], [], [], [["Abeja guiada por scroll", 60]]),
+      I("Redes y Servicios", "ciudad", [["Práctica de subredes", { a: ["daniel"], due: 2 }], ["Examen parcial", { due: 12 }]], [], [["daniel", [1]]], [], "Asignaturas"),
+      I("Medios de Transmisión", "puerto", [["Problemas de fibra óptica", { due: 6 }]], [], [], [["Resumen tema 2", 30]], "Asignaturas"),
     ],
   };
 }
@@ -679,7 +681,8 @@ function renderLabels() {
     const b = i.tasks.filter((t) => t.blocked).length;
     const name = i.name.length > 20 ? i.name.slice(0, 19) + "…" : i.name;
     const info = i.tasks.length || i.agents.length ? `${i.tasks.length} tareas${i.agents.length ? ` · ${i.agents.length} ag.` : ""}${b ? ` · <span class="x">${b} bloq.</span>` : ""}` : BIOMES[tipoOf(i)].label;
-    return `<div class="lbl" id="lb${k}">${esc(name)}<small>${info}</small></div>`;
+    const tag = i.grupo && i.grupo !== "Proyectos" ? "📚 " : "";
+    return `<div class="lbl" id="lb${k}">${tag}${esc(name)}<small>${info}</small></div>`;
   }).join("");
 }
 function positionLabels() {
@@ -836,9 +839,13 @@ function renderView() {
     renderCalendar(v);
   } else if (tab === "isla") {
     const i = state.islands.find((x) => x.id === selected);
-    if (!i) { v.innerHTML = `<p class="empty">Pulsa una isla del mapa para verla de cerca.</p>${state.islands.map((x) => `<button class="grp" data-isl="${esc(x.id)}"><i class="sw" style="background:${islColor(x.id)}"></i><span>${esc(x.name)}</span> <small>${BIOMES[tipoOf(x)].label} · ${x.tasks.length} tareas</small></button>`).join("")}`; bindHover(v); return; }
+    if (!i) {
+      const grupos = [...new Set(state.islands.map((x) => x.grupo || "Proyectos"))];
+      v.innerHTML = `<p class="empty">Pulsa una isla del mapa para verla de cerca.</p>${grupos.map((gn) => `<h3>${esc(gn)}</h3>${state.islands.filter((x) => (x.grupo || "Proyectos") === gn).map((x) => `<button class="grp" data-isl="${esc(x.id)}"><i class="sw" style="background:${islColor(x.id)}"></i><span>${esc(x.name)}</span> <small>${BIOMES[tipoOf(x)].label} · ${x.tasks.length} tareas</small></button>`).join("")}`).join("")}`;
+      bindHover(v); return;
+    }
     const linkOf = (t) => i.agents.filter((a) => (a.tasks || []).includes(t.key));
-    v.innerHTML = `<div class="isl"><h2>${esc(i.name)}</h2><p>${BIOMES[tipoOf(i)].label} · ${i.repos?.length ? i.repos.map((r) => `<a href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${esc(r.split("/")[1])}</a>`).join(", ") : "sin repositorio"}</p>
+    v.innerHTML = `<div class="isl"><h2>${esc(i.name)}</h2><p>${i.grupo && i.grupo !== "Proyectos" ? esc(i.grupo) + " · " : ""}${BIOMES[tipoOf(i)].label} · ${i.repos?.length ? i.repos.map((r) => `<a href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${esc(r.split("/")[1])}</a>`).join(", ") : "sin repositorio"}</p>
       <div class="tools"><button class="btn ghost" id="zoomme" type="button">${view === "island" ? "Ver toda la bahía" : "Ver de cerca en el mapa"}</button></div>
       <div class="stats"><div><b>${i.tasks.length}</b><span>pendientes</span></div><div><b style="color:var(--red)">${i.tasks.filter((t) => t.blocked).length}</b><span>bloqueos</span></div><div><b style="color:var(--cyan)">${i.agents.length}</b><span>agentes</span></div><div><b style="color:var(--green)">${i.done.length}</b><span>hechas 7d</span></div></div>
       <h3>Agentes</h3>${i.agents.map((a) => { const t = (a.tasks || []).map((k) => i.tasks.find((x) => x.key === k)).find(Boolean); const sk = skinOf(a); return `<div class="who" data-hk="${esc(t ? t.key : "")}">${skinImg(sk)}<div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${esc(sk.n)} · ${a.kind === "workflow" ? "Workflow en marcha" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}${t ? ` · trabaja en #${t.number} ${esc(t.title)}` : ""}</small></div></div>`; }).join("") || `<p class="empty">Ningún agente activo. Una PR que diga «Closes #12» aparece como un personaje volando sobre la tarea 12.</p>`}
