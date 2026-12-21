@@ -1,0 +1,635 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torre de control</title>
+<meta name="claude:search" content="Panel de mando con estética de videojuego noir: cada proyecto de GitHub es una isla de pixel art isométrico en una bahía nocturna, con sus trabajadores y agentes animados, y en el centro una torre de control gótica con un foco. Un lateral lista las tareas pendientes, los bloqueos y lo terminado. Parecido a un HUD holográfico o a un mapa de un juego de estrategia.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Silkscreen&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#07111d;--panel:#0c1b2b;--panel2:#10243a;--line:#1d3b57;--ink:#d8ecf7;--dim:#7d9bb3;--cyan:#6fdcff;--cyan2:#2ea8d6;--red:#ff5a4e;--amber:#ffc35c;--green:#5be3a8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Chakra Petch",system-ui,sans-serif;overflow:hidden}
+a{color:var(--cyan);text-decoration:none}a:hover{text-decoration:underline}
+button,input{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:360px minmax(0,1fr);height:100vh}
+aside{background:linear-gradient(180deg,var(--panel),#091523);border-right:1px solid var(--line);display:flex;flex-direction:column;overflow:hidden}
+.brand{padding:18px 18px 12px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.brand svg{flex:none}
+.brand h1{margin:0;font:700 21px/1.1 "Chakra Petch";letter-spacing:.02em}
+.brand p{margin:2px 0 0;color:var(--dim);font-size:13px}
+.tabs{display:flex;gap:4px;padding:10px 12px 0}
+.tabs button{flex:1;background:none;border:1px solid transparent;border-bottom:none;padding:10px 6px;border-radius:8px 8px 0 0;color:var(--dim);cursor:pointer;min-height:44px;font-weight:600}
+.tabs button[aria-selected=true]{background:var(--panel2);border-color:var(--line);color:var(--ink)}
+.tabs button:focus-visible,.chip:focus-visible,.btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.view{flex:1;overflow:auto;background:var(--panel2);border-top:1px solid var(--line);padding:14px 14px 20px}
+.tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chip{background:#0b1a2a;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;cursor:pointer;min-height:34px;color:var(--dim)}
+.chip[aria-pressed=true]{border-color:var(--cyan2);color:var(--ink);background:#0f2b42}
+#q{width:100%;background:#081422;border:1px solid var(--line);border-radius:8px;padding:9px 12px;font-size:16px;margin-bottom:8px}
+.grp{margin:14px 0 6px;display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;cursor:pointer}
+.grp small{color:var(--dim);font-weight:500}
+.task{display:grid;grid-template-columns:10px minmax(0,1fr);gap:10px;padding:8px 10px;border-radius:8px;background:#0b1c2d;margin-bottom:5px;border:1px solid transparent}
+.task:hover{border-color:var(--line)}
+.dot{width:10px;height:10px;margin-top:6px;background:var(--cyan2);box-shadow:0 0 8px var(--cyan2)}
+.dot.b{background:var(--red);box-shadow:0 0 10px var(--red)}
+.dot.d{background:var(--amber);box-shadow:0 0 8px var(--amber)}
+.task a{color:var(--ink);display:block;overflow-wrap:anywhere}
+.task small{color:var(--dim);font-size:13px}
+.empty{color:var(--dim);padding:20px 4px}
+.isl h2{margin:0;font:700 22px/1.15 "Chakra Petch"}
+.isl p{color:var(--dim);margin:4px 0 12px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px}
+.stats div{background:#0b1c2d;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}
+.stats b{display:block;font-size:22px;line-height:1.1}
+.stats span{font-size:12px;color:var(--dim)}
+h3{font-size:14px;margin:16px 0 6px;color:var(--cyan)}
+.who{display:flex;gap:10px;align-items:center;padding:7px 10px;background:#0b1c2d;border-radius:8px;margin-bottom:5px}
+.who i{width:14px;height:14px;flex:none;image-rendering:pixelated}
+.who div{flex:1}
+.who small{display:block;color:var(--dim);font-size:13px;overflow-wrap:anywhere}
+.tg{margin:0;padding:12px 16px;border-top:1px solid var(--line);font-size:13px;color:var(--dim);display:flex;gap:10px;align-items:center}
+.tg b{color:var(--ink)}
+main{position:relative;overflow:hidden;background:#07111d}
+canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;cursor:pointer}
+.hud{position:absolute;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+.clock{top:10px;padding:6px 22px 8px;background:linear-gradient(180deg,rgba(10,30,50,.85),rgba(10,30,50,.5));border:1px solid rgba(111,220,255,.35);border-top:none;border-radius:0 0 14px 14px}
+.clock b{font:600 28px/1 "Chakra Petch";letter-spacing:.06em;color:#e9f8ff;text-shadow:0 0 14px rgba(111,220,255,.7)}
+.clock span{display:block;font:11px/1.6 "Silkscreen",monospace;color:var(--dim)}
+.clock em{font:11px/1.4 "Silkscreen",monospace;font-style:normal;color:var(--green)}
+.clock em.demo{color:var(--amber)}.clock em.err{color:var(--red)}
+.crest{top:94px;width:min(330px,80%)}
+.crest svg{width:100%;height:auto;filter:drop-shadow(0 0 12px rgba(111,220,255,.45))}
+.crest .n{position:absolute;left:0;right:0;top:12%;font:700 40px/1 "Chakra Petch";color:#f2fbff;text-shadow:0 0 16px rgba(111,220,255,.9)}
+.crest .l{font:10px/1.6 "Silkscreen",monospace;color:#bfe9ff}
+.goal{font-size:13px;color:var(--dim);margin-top:2px}
+.bar{height:5px;background:#12314b;border-radius:3px;overflow:hidden;margin:4px auto 0;width:70%}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan2),var(--cyan));box-shadow:0 0 8px var(--cyan)}
+.dock{position:absolute;left:12px;right:12px;bottom:12px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;pointer-events:none}
+.g{background:rgba(9,25,42,.86);border:1px solid rgba(111,220,255,.3);border-radius:6px;padding:6px 12px;display:flex;align-items:center;gap:8px;font:11px/1.2 "Silkscreen",monospace;color:var(--dim)}
+.g b{font:600 16px/1 "Chakra Petch";color:var(--ink)}
+.g.red b{color:var(--red)}.g.mob{display:none}
+.g svg{display:block}
+.lbl{position:absolute;transform:translate(-50%,-100%);pointer-events:none;text-align:center;white-space:nowrap;font:600 13px/1.2 "Chakra Petch";text-shadow:0 1px 0 #000,0 0 8px #000}
+.lbl small{display:block;font:10px/1.4 "Silkscreen",monospace;color:var(--dim)}
+.lbl.sel{color:var(--cyan)}
+.lbl .x{color:var(--red)}
+.toast{position:absolute;right:14px;top:14px;display:flex;flex-direction:column;gap:6px;z-index:3;max-width:min(360px,70%)}
+.toast div{background:rgba(9,25,42,.94);border:1px solid var(--line);border-left:3px solid var(--green);padding:8px 12px;border-radius:6px;font-size:14px;animation:in .3s ease-out}
+.toast div.b{border-left-color:var(--red)}
+@keyframes in{from{opacity:0;transform:translateY(-6px)}}
+.note{position:absolute;left:12px;top:12px;font-size:12px;color:var(--amber);background:rgba(9,25,42,.8);padding:4px 8px;border-radius:6px;border:1px solid #4a3a1a;max-width:40%}
+.modal{position:fixed;inset:0;background:rgba(3,8,14,.75);display:none;place-items:center;z-index:9}
+.modal.on{display:grid}
+.modal form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(380px,92vw)}
+.modal h2{margin:0 0 6px;font-size:20px}.modal p{color:var(--dim);margin:0 0 12px;font-size:14px}
+.modal input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#081422;font-size:16px;margin-bottom:12px}
+.btn{background:var(--cyan2);border:none;border-radius:8px;padding:10px 16px;font-weight:700;color:#04121e;cursor:pointer;min-height:44px}
+@media(max-width:860px){
+  body{overflow:auto}
+  .app{grid-template-columns:1fr;grid-template-rows:68vh auto;height:auto}
+  main{grid-row:1;min-height:420px}
+  aside{grid-row:2;border-right:none;border-top:1px solid var(--line);height:auto}
+  .view{max-height:none}
+  
+  .clock b{font-size:22px}
+  .crest{display:none}.g.mob{display:flex}
+  .lbl{font-size:11px}.lbl small{font-size:8px}
+  .note{top:92px;max-width:none;right:12px;font-size:11px;text-align:center}
+  .g{padding:5px 8px}.g.hide{display:none}
+}
+@media(prefers-reduced-motion:reduce){.toast div{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside>
+    <div class="brand">
+      <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2l3 9h-6zM16 11h8l2 27H14z" fill="#16324c" stroke="#6fdcff" stroke-width="1.2"/><path d="M20 6L6 0l10 14zM20 6l14-6-10 14z" fill="#6fdcff" opacity=".35"/><rect x="18.5" y="16" width="3" height="3" fill="#ffc35c"/><rect x="18.5" y="23" width="3" height="3" fill="#ffc35c" opacity=".6"/></svg>
+      <div><h1>Torre de control</h1><p id="sub">Conectando con la bahía…</p></div>
+    </div>
+    <div class="tabs" role="tablist">
+      <button role="tab" id="t-tareas" aria-selected="true">Tareas</button>
+      <button role="tab" id="t-isla" aria-selected="false">Isla</button>
+      <button role="tab" id="t-registro" aria-selected="false">Registro</button>
+    </div>
+    <div class="view" id="view"></div>
+    <p class="tg" id="tg"></p>
+  </aside>
+  <main id="main">
+    <canvas id="cv" aria-label="Mapa de islas: cada isla es un proyecto"></canvas>
+    <div id="labels"></div>
+    <div class="hud clock"><b id="clk">--:--:--</b><span id="date">Hora estándar de Gotham</span><em id="link">● Conectando</em></div>
+    <div class="hud crest">
+      <svg viewBox="0 0 330 120" aria-hidden="true">
+        <defs><linearGradient id="cg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c79a8"/><stop offset="1" stop-color="#123a5a"/></linearGradient></defs>
+        <path d="M165 6l14 22 40-16-8 22 46-18-14 28 52-10-34 30 20 6-46 10-24 22-20-12-26 18-26-18-20 12-24-22-46-10 20-6-34-30 52 10-14-28 46 18-8-22 40 16z" fill="url(#cg)" stroke="#8fe6ff" stroke-width="1.5" opacity=".92"/>
+      </svg>
+      <div class="n" id="num">–</div>
+      <div class="l" style="margin-top:-30px;position:relative">Tareas pendientes</div>
+      <div class="goal" id="goal">Objetivo semanal</div>
+      <div class="bar"><i id="goalbar" style="width:0"></i></div>
+    </div>
+    <div class="dock">
+      <div class="g mob"><span>Pendientes</span><b id="d-op">0</b></div>
+      <div class="g red"><span>Bloqueos</span><b id="d-blk">0</b></div>
+      <div class="g"><span>Agentes</span><b id="d-ag">0</b></div>
+      <div class="g hide"><span>Trabajadores</span><b id="d-wk">0</b></div>
+      <div class="g"><span>Hechas 7d</span><svg id="wave" width="120" height="22" viewBox="0 0 120 22"></svg><b id="d-dn">0</b></div>
+      <div class="g hide"><span>API</span><b id="d-api">–</b></div>
+    </div>
+    <div class="toast" id="toast"></div>
+    <div class="note" id="note" hidden></div>
+  </main>
+</div>
+<div class="modal" id="modal"><form id="kf">
+  <h2>Clave de la torre</h2>
+  <p>Este panel está protegido. Escribe la clave que pusiste en DASHBOARD_KEY.</p>
+  <input type="password" id="kin" autocomplete="current-password" aria-label="Clave">
+  <button class="btn" type="submit">Entrar</button>
+</form></div>
+
+<script>
+{
+// ---------- Utilidades ----------
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+
+// ---------- Datos de ejemplo (solo si no hay servidor) ----------
+function demoState() {
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600e3).toISOString();
+  const T = (n, title, o = {}) => ({ number: n, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), createdAt: iso(100 + n), updatedAt: iso(n) });
+  const I = (name, desc, tasks, agents, workers, done) => ({ id: "demo/" + name, name, url: "#", description: desc, tasks, agents, workers, done: done.map((d, i) => ({ number: 90 + i, title: d[0], url: "#", type: "issue", closedAt: iso(d[1]) })) });
+  const W = (login, n, doing) => ({ login, bot: false, tasks: n, doing });
+  const A = (kind, title, by, bot, n) => ({ kind, title, by, bot, number: n, url: "#" });
+  return {
+    demo: true, generatedAt: new Date().toISOString(), weeklyGoal: 10, bot: null,
+    islands: [
+      I("portfolio-web", "Web personal", [T(12, "Sección de proyectos con filtros", { a: ["daniel"] }), T(14, "Optimizar imágenes del hero"), T(15, "Modo oscuro")], [A("pr", "Añade efecto abeja 3D al scroll", "claude", true, 16)], [W("daniel", 1, ["#12 Sección de proyectos"])], [["Formulario de contacto", 20], ["Arreglar menú móvil", 50]]),
+      I("bot-telegram", "Asistente personal", [T(3, "Comando /resumen diario", { d: true }), T(5, "Esperando token de la API", { b: true })], [A("workflow", "Desplegar a producción", "github-actions", true)], [], [["Webhook con secreto", 30]]),
+      I("tienda-online", "Ecommerce de prueba", [T(21, "Pasarela de pago en modo test", { b: true }), T(22, "Ficha de producto", { a: ["daniel"] }), T(23, "Carrito persistente"), T(24, "Emails de pedido"), T(25, "Panel de stock"), T(26, "SEO básico")], [A("pr", "Ficha de producto con galería", "claude", true, 27), A("pr", "Tests del carrito", "daniel", false, 28)], [W("daniel", 1, ["#22 Ficha de producto"])], [["Catálogo inicial", 70], ["Diseño del header", 120]]),
+      I("videos-remotion", "Vídeos verticales", [T(7, "Subtítulos palabra a palabra", { a: ["daniel"] })], [], [W("daniel", 1, ["#7 Subtítulos"])], [["Plantilla 1080x1920", 10], ["Voz en off", 40], ["Música de fondo", 90]]),
+      I("display-trabajo", "Esta torre de control", [T(1, "Conectar webhooks de GitHub", { d: true }), T(2, "Probar el bot en el móvil")], [A("pr", "Torre de control y bot de Telegram", "claude", true, 3)], [], [["Elegir estilo visual", 2]]),
+      I("notas", "Segundo cerebro", [], [], [], [["Migrar notas antiguas", 140]]),
+    ],
+    rate: { remaining: 4980, limit: 5000 }, errors: [],
+  };
+}
+function totalsOf(s) {
+  const I = s.islands;
+  return {
+    open: I.reduce((n, i) => n + i.tasks.length, 0),
+    blocked: I.reduce((n, i) => n + i.tasks.filter((t) => t.blocked).length + i.agents.filter((a) => a.blocked).length, 0),
+    done7d: I.reduce((n, i) => n + i.done.length, 0),
+    agents: I.reduce((n, i) => n + i.agents.length, 0),
+    workers: new Set(I.flatMap((i) => i.workers.map((w) => w.login))).size,
+  };
+}
+
+// ---------- Estado de la interfaz ----------
+let state = null, prev = null, selected = store.get("torre.sel"), tab = "tareas", filter = "todas", query = "";
+let mode = "live";
+
+// ---------- Lienzo pixel art ----------
+const cv = $("cv"), ctx = cv.getContext("2d"), main = $("main");
+let PIX = 3, W = 300, H = 200, TX = 150, TY = 120;
+let bgLayer = null, islandsGfx = [], towerGfx = null, drops = [], shimmer = [], flares = [], fogs = [];
+let flash = 0, nextFlash = performance.now() + 15000, beamAngle = -Math.PI / 2;
+
+function mk(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, w | 0); c.height = Math.max(1, h | 0); const x = c.getContext("2d"); x.imageSmoothingEnabled = false; return [c, x]; }
+
+// Losa isométrica 16x8 con acantilado de 6 px.
+const TILE = {};
+function tile(top, l, r, hi) {
+  const key = top + l + r;
+  if (TILE[key]) return TILE[key];
+  const [c, x] = mk(16, 14);
+  const rows = [4, 8, 12, 16, 16, 12, 8, 4];
+  // Acantilado: 6 px bajo el borde inferior del rombo (izquierda en luz, derecha en sombra).
+  for (let col = 0; col < 16; col++) {
+    const d = col < 8 ? col : 15 - col; // distancia al borde, 0..7
+    x.fillStyle = col < 8 ? l : r;
+    x.fillRect(col, 4 + Math.floor(d / 2), 1, 6);
+  }
+  rows.forEach((w, y) => { x.fillStyle = y < 2 ? hi : top; x.fillRect(8 - w / 2, y, w, 1); });
+  return (TILE[key] = c);
+}
+
+// Edificio isométrico en columnas de píxeles.
+function building(x, X, Y, hw, h, R, status) {
+  const walls = ["#22303f", "#18222e"], roof = "#344a5f";
+  const win = status === "b" ? ["#ff5a4e", "#7a2a2a"] : status === "d" ? ["#ffc35c", "#6b5426"] : ["#ffc35c", "#1c2836"];
+  const pLit = status === "b" ? 0.55 : status === "d" ? 0.6 : 0.18;
+  for (let dx = -hw; dx < hw; dx++) {
+    const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2);
+    const left = dx < 0;
+    x.fillStyle = roof; x.fillRect(X + dx, Y - h - s, 1, 2 * s + 1);
+    x.fillStyle = left ? walls[0] : walls[1]; x.fillRect(X + dx, Y - h + s, 1, h + 1);
+    if (Math.abs(dx) < hw - 1 && (dx & 1) === 0)
+      for (let wy = Y - h + s + 3; wy < Y + s - 2; wy += 4) { x.fillStyle = R() < pLit ? win[0] : win[1]; x.fillRect(X + dx, wy, 1, 2); }
+  }
+  // Aguja gótica
+  const sh = 4 + Math.floor(R() * 6), top = Y - h - Math.floor(hw / 2);
+  x.fillStyle = "#2a3c4f"; x.fillRect(X - 1, top - sh, 2, sh);
+  x.fillStyle = "#3f5870"; x.fillRect(X - 1, top - sh - 2, 1, 2);
+  return { x: X - 1, y: top - sh - 3 };
+}
+
+function buildIsland(isl, i, n) {
+  const R = rng(hash(isl.id));
+  const r = isl.tasks.length >= 5 ? 3 : 2;
+  const ox = 16 * r + 10, oy = 8 * r + 56;
+  const [c, x] = mk(ox * 2, oy + 8 * r + 16);
+  const tiles = [];
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + (R() < 0.5 ? 1 : 0)) tiles.push([a, b]);
+  tiles.sort((p, q) => p[0] + p[1] - (q[0] + q[1]) || p[0] - q[0]);
+  const tops = ["#2b3b4c", "#2f4152", "#283646", "#2a4a44"];
+  const centers = [];
+  for (const [a, b] of tiles) {
+    const sx = ox + (a - b) * 8, sy = oy + (a + b) * 4;
+    const t = tops[Math.floor(R() * (R() < 0.25 ? 4 : 3))];
+    x.drawImage(tile(t, "#1a2532", "#121b26", "#3d5266"), sx - 8, sy - 4);
+    centers.push([sx - ox, sy - oy]);
+  }
+  // Un edificio por tarea (máx. 7), sobre las losas interiores.
+  const inner = tiles.filter(([a, b]) => a * a + b * b <= (r - 1) * (r - 1) + 1).map(([a, b]) => [ox + (a - b) * 8, oy + (a + b) * 4]);
+  const k = Math.min(isl.tasks.length, inner.length, 7);
+  const spots = inner.slice().sort(() => R() - 0.5).slice(0, k).sort((p, q) => p[1] - q[1]);
+  const beacons = [];
+  const order = isl.tasks.slice(0, k);
+  spots.forEach(([sx, sy], j) => {
+    const t = order[j % order.length];
+    const st = t.blocked ? "b" : t.doing ? "d" : "p";
+    const tip = building(x, sx + Math.round((R() - 0.5) * 4), sy + 1, 4 + Math.floor(R() * 2), 9 + Math.floor(R() * 12), R, st);
+    if (t.blocked) beacons.push([tip.x - ox, tip.y - oy]);
+  });
+  // Faro pequeño en el borde para islas sin tareas
+  if (!k) { x.fillStyle = "#3a4f63"; x.fillRect(ox - 1, oy - 12, 3, 12); x.fillStyle = "#6fdcff"; x.fillRect(ox - 1, oy - 14, 3, 2); }
+  return { canvas: c, ox, oy, r, centers, beacons, width: c.width };
+}
+
+function buildTower(avail) {
+  const spec = [[14, 40], [11, 30], [8, 24], [5, 18]];
+  const natural = spec.reduce((n, [hw, h]) => n + h + hw / 2, 0) + 32;
+  const k = Math.max(0.45, Math.min(1.25, H / 300, avail / natural));
+  const r = 4, ox = 16 * r + 10, tiers = spec.map(([hw, h]) => [Math.max(3, Math.round(hw * Math.max(k, 0.7))), Math.round(h * k)]);
+  const total = tiers.reduce((n, t) => n + t[1] + Math.floor(t[0] / 2), 0) + Math.round(26 * k);
+  const oy = total + 8 * r + 10;
+  const [c, x] = mk(ox * 2, oy + 8 * r + 16);
+  const R = rng(7);
+  const tiles = [];
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + 1) tiles.push([a, b]);
+  tiles.sort((p, q) => p[0] + p[1] - (q[0] + q[1]) || p[0] - q[0]);
+  for (const [a, b] of tiles) { const ring = a * a + b * b; x.drawImage(tile(ring <= 4 ? "#33475b" : "#2b3b4c", "#1a2532", "#121b26", "#465d74"), ox + (a - b) * 8 - 8, oy + (a + b) * 4 - 4); }
+  // Torre por pisos, con ventanas encendidas y gárgolas en las esquinas.
+  let base = oy + 2;
+  for (const [hw, h] of tiers) {
+    for (let dx = -hw; dx < hw; dx++) {
+      const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2), left = dx < 0;
+      x.fillStyle = "#3a5068"; x.fillRect(ox + dx, base - h - s, 1, 2 * s + 1);
+      x.fillStyle = left ? "#1f2d3c" : "#151f2b"; x.fillRect(ox + dx, base - h + s, 1, h + 1);
+      if (Math.abs(dx) < hw - 1 && (dx & 1) === 0)
+        for (let wy = base - h + s + 3; wy < base + s - 2; wy += 3) { const v = R(); x.fillStyle = v < 0.22 ? "#ffc35c" : v < 0.32 ? "#8fe6ff" : "#0e1822"; x.fillRect(ox + dx, wy, 1, 2); }
+    }
+    x.fillStyle = "#0e1620";
+    x.fillRect(ox - hw - 2, base - h + 1, 2, 2); x.fillRect(ox + hw, base - h + 1, 2, 2);
+    x.fillRect(ox - hw - 3, base - h, 1, 1); x.fillRect(ox + hw + 2, base - h, 1, 1);
+    base = base - h - Math.floor(hw / 2) + 1;
+  }
+  const spire = Math.round(22 * k);
+  x.fillStyle = "#2a3c4f"; x.fillRect(ox - 2, base - 6, 4, 6);
+  x.fillStyle = "#8fe6ff"; x.fillRect(ox - 3, base - 8, 6, 2);
+  x.fillStyle = "#3f5870"; x.fillRect(ox, base - 8 - spire, 1, spire);
+  return { canvas: x.canvas, ox, oy, lamp: [0, base - 8 - oy], tip: [0, base - 8 - spire - oy] };
+}
+
+function buildBackground() {
+  const [c, x] = mk(W, H);
+  const sky = x.createLinearGradient(0, 0, 0, H * 0.32);
+  sky.addColorStop(0, "#050c16"); sky.addColorStop(1, "#12304a");
+  x.fillStyle = sky; x.fillRect(0, 0, W, H);
+  const horizon = Math.round(H * 0.3);
+  const sea = x.createLinearGradient(0, horizon, 0, H);
+  sea.addColorStop(0, "#0b2236"); sea.addColorStop(1, "#050d17");
+  x.fillStyle = sea; x.fillRect(0, horizon, W, H - horizon);
+  // Luna
+  const mx = Math.round(W * 0.84), my = Math.round(H * 0.1), mr = Math.max(6, Math.round(H * 0.035));
+  for (let yy = -mr; yy <= mr; yy++) for (let xx = -mr; xx <= mr; xx++) if (xx * xx + yy * yy <= mr * mr) { x.fillStyle = (xx + 2) * (xx + 2) + (yy - 1) * (yy - 1) < mr * mr * 0.5 ? "#d9e9f2" : "#b8cfdd"; x.fillRect(mx + xx, my + yy, 1, 1); }
+  // Estrellas
+  const R = rng(99);
+  for (let s = 0; s < W * 0.25; s++) { x.fillStyle = R() < 0.3 ? "#8fb6d1" : "#3d5d78"; x.fillRect(Math.floor(R() * W), Math.floor(R() * horizon * 0.8), 1, 1); }
+  // Ciudad al fondo
+  let px = 0;
+  while (px < W) {
+    const bw = 6 + Math.floor(R() * 14), bh = 6 + Math.floor(R() * (H * 0.1)) + (R() < 0.12 ? 18 : 0);
+    x.fillStyle = R() < 0.5 ? "#0a1828" : "#0c1d30";
+    x.fillRect(px, horizon - bh, bw, bh);
+    if (R() < 0.3) { x.fillRect(px + (bw >> 1) - 1, horizon - bh - 5, 2, 5); }
+    for (let wy = horizon - bh + 2; wy < horizon - 2; wy += 3) for (let wx = px + 1; wx < px + bw - 1; wx += 2) if (R() < 0.08) { x.fillStyle = R() < 0.7 ? "#a38242" : "#4f7f9c"; x.fillRect(wx, wy, 1, 1); }
+    px += bw + Math.floor(R() * 2);
+  }
+  x.fillStyle = "#1b3a55"; x.fillRect(0, horizon, W, 1);
+  return c;
+}
+
+let layoutCache = [];
+function layout() {
+  const n = state ? state.islands.length : 0;
+  const rx = Math.min(W * 0.37, H * 0.95), ry = Math.min(Math.max(rx * 0.45, W < H ? H * 0.26 : 0), H * 0.3);
+  layoutCache = [];
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + Math.PI / n + (i * 2 * Math.PI) / n;
+    layoutCache.push({ x: Math.round(TX + Math.cos(a) * rx), y: Math.round(TY + Math.sin(a) * ry) });
+  }
+}
+
+function resize() {
+  const w = main.clientWidth, h = main.clientHeight;
+  PIX = w < 700 ? 1.6 : Math.max(2, Math.min(4, Math.round(w / 380)));
+  W = Math.ceil(w / PIX); H = Math.ceil(h / PIX);
+  cv.width = W; cv.height = H; ctx.imageSmoothingEnabled = false;
+  TX = Math.round(W / 2); TY = Math.round(H * (W < H ? 0.56 : 0.62));
+  bgLayer = buildBackground();
+  const crest = document.querySelector(".crest");
+  const top = crest.offsetHeight ? crest.offsetTop + crest.offsetHeight : 120;
+  towerGfx = buildTower(TY - top / PIX - 4);
+  const horizon = H * 0.3;
+  const R = rng(5);
+  shimmer = Array.from({ length: Math.round(W * H / 220) }, () => ({ x: Math.floor(R() * W), y: Math.floor(horizon + 2 + R() * (H - horizon)), p: R() * 6.28, l: 2 + Math.floor(R() * 4) }));
+  drops = Array.from({ length: reduce ? 0 : Math.round(W / 3) }, () => ({ x: R() * W, y: R() * H, v: 2 + R() * 2 }));
+  fogs = Array.from({ length: 5 }, (_, i) => ({ x: R() * W, y: horizon + R() * (H - horizon), r: 40 + R() * 80, v: 0.03 + R() * 0.05 }));
+  rebuild();
+}
+
+function rebuild() {
+  if (!state) return;
+  islandsGfx = state.islands.map((isl, i) => {
+    const g = buildIsland(isl, i, state.islands.length);
+    const R = rng(hash(isl.id) + 1);
+    g.walkers = isl.workers.filter((w) => !w.bot).slice(0, 6).map((w) => {
+      const c = g.centers[Math.floor(R() * g.centers.length)];
+      return { x: c[0], y: c[1], tx: c[0], ty: c[1], col: ["#ff8f6b", "#b98cff", "#7de39b", "#f0d36b", "#6fb8ff"][hash(w.login) % 5], ph: R() * 6 };
+    });
+    g.drones = isl.agents.slice(0, 6).map((a, j) => ({ a: (j / Math.max(1, isl.agents.length)) * 6.28, rad: 14 + R() * 10, sp: 0.006 + R() * 0.006, kind: a.kind, bot: a.bot }));
+    return g;
+  });
+  layout();
+  renderLabels();
+}
+
+function drawIsland(i, t) {
+  const g = islandsGfx[i], p = layoutCache[i];
+  if (!g || !p) return;
+  // Onda en el agua alrededor
+  ctx.fillStyle = "rgba(111,220,255,0.10)";
+  const wob = Math.sin(t / 700 + i) * 2;
+  for (let k = -g.r * 18 - 4; k <= g.r * 18 + 4; k += 3) ctx.fillRect(p.x + k, Math.round(p.y + g.r * 8 + 9 + wob - Math.abs(k) * 0.18), 2, 1);
+  ctx.drawImage(g.canvas, p.x - g.ox, p.y - g.oy);
+  if (selected && state.islands[i].id === selected) {
+    ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 0.18 + 0.06 * Math.sin(t / 300);
+    ctx.drawImage(g.canvas, p.x - g.ox, p.y - g.oy);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
+  // Balizas rojas sobre las tareas bloqueadas
+  for (const [bx, by] of g.beacons) if (Math.sin(t / 220 + bx) > -0.2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(p.x + bx, p.y + by, 2, 2); ctx.fillStyle = "rgba(255,90,78,0.25)"; ctx.fillRect(p.x + bx - 2, p.y + by - 2, 6, 6); }
+  // Trabajadores
+  for (const w of g.walkers) {
+    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+    if (d < 0.5) { const c = g.centers[Math.floor(Math.random() * g.centers.length)]; w.tx = c[0]; w.ty = c[1]; }
+    else if (!reduce) { w.x += (dx / d) * 0.12; w.y += (dy / d) * 0.12; }
+    const X = Math.round(p.x + w.x), Y = Math.round(p.y + w.y) - 1, step = Math.floor(t / 180 + w.ph) % 2;
+    ctx.fillStyle = "#0b0f14"; ctx.fillRect(X - 1, Y + 1, 3, 1);
+    ctx.fillStyle = "#2b2f3a"; ctx.fillRect(X - 1 + step, Y - 1, 1, 2); ctx.fillRect(X + 1 - step, Y - 1, 1, 2);
+    ctx.fillStyle = w.col; ctx.fillRect(X - 1, Y - 4, 3, 3);
+    ctx.fillStyle = "#e6cfae"; ctx.fillRect(X, Y - 6, 1, 2);
+  }
+  // Agentes: drones que orbitan la isla
+  for (const dr of g.drones) {
+    if (!reduce) dr.a += dr.sp;
+    const X = Math.round(p.x + Math.cos(dr.a) * dr.rad), Y = Math.round(p.y - 22 + Math.sin(dr.a) * dr.rad * 0.4 + Math.sin(t / 400 + dr.a) * 2);
+    const col = dr.kind === "workflow" ? "#ffc35c" : dr.bot ? "#6fdcff" : "#e6f4ff";
+    ctx.fillStyle = "rgba(111,220,255,0.12)"; ctx.fillRect(X, Y + 3, 1, 10);
+    ctx.fillStyle = "#0d1a26"; ctx.fillRect(X - 3, Y, 7, 2);
+    ctx.fillStyle = col; ctx.fillRect(X - 2, Y, 5, 1); ctx.fillRect(Math.floor(t / 90) % 2 ? X - 3 : X + 3, Y - 1, 1, 1);
+    if (Math.floor(t / 500 + dr.a) % 2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(X, Y + 1, 1, 1); }
+  }
+}
+
+function frame(t) {
+  if (!bgLayer) return requestAnimationFrame(frame);
+  ctx.drawImage(bgLayer, 0, 0);
+  // Brillo del agua
+  for (const s of shimmer) { const v = Math.sin(t / 900 + s.p); if (v > 0.75) { ctx.fillStyle = v > 0.93 ? "#3f7ea6" : "#1d4b6b"; ctx.fillRect(s.x, s.y, s.l, 1); } }
+  // Niebla
+  for (const f of fogs) {
+    if (!reduce) f.x = (f.x + f.v) % (W + f.r * 2);
+    const g = ctx.createRadialGradient(f.x - f.r, f.y, 0, f.x - f.r, f.y, f.r);
+    g.addColorStop(0, "rgba(120,170,210,0.07)"); g.addColorStop(1, "rgba(120,170,210,0)");
+    ctx.fillStyle = g; ctx.fillRect(f.x - f.r * 2, f.y - f.r, f.r * 2, f.r * 2);
+  }
+  if (state) {
+    // Enlaces de datos torre → islas
+    layoutCache.forEach((p, i) => {
+      const isl = state.islands[i], active = isl.agents.length > 0;
+      const dx = p.x - TX, dy = p.y - TY, L = Math.hypot(dx, dy);
+      ctx.fillStyle = active ? "rgba(111,220,255,0.35)" : "rgba(111,220,255,0.13)";
+      for (let s = 30; s < L - 20; s += 4) ctx.fillRect(Math.round(TX + (dx * s) / L), Math.round(TY + (dy * s) / L), 1, 1);
+      if (active && !reduce) { const s = 30 + ((t / 25 + i * 37) % Math.max(1, L - 50)); ctx.fillStyle = "#bff2ff"; ctx.fillRect(Math.round(TX + (dx * s) / L), Math.round(TY + (dy * s) / L), 2, 1); }
+    });
+    const order = layoutCache.map((p, i) => i).sort((a, b) => layoutCache[a].y - layoutCache[b].y);
+    for (const i of order) if (layoutCache[i].y <= TY) drawIsland(i, t);
+    drawTower(t);
+    for (const i of order) if (layoutCache[i].y > TY) drawIsland(i, t);
+  } else drawTower(t);
+  // Bengalas de tareas terminadas
+  flares = flares.filter((f) => (f.life -= 1) > 0);
+  for (const f of flares) { f.x += f.vx; f.y += f.vy; f.vy += 0.03; ctx.fillStyle = f.life > 30 ? "#e9fbff" : "#6fdcff"; ctx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
+  // Lluvia
+  ctx.fillStyle = "rgba(150,200,240,0.28)";
+  for (const d of drops) { d.y += d.v; d.x -= d.v * 0.25; if (d.y > H) { d.y = -4; d.x = Math.random() * (W + 40); } ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 3); }
+  // Relámpago ocasional
+  if (!reduce && t > nextFlash) { flash = 10; nextFlash = t + 20000 + Math.random() * 30000; }
+  if (flash > 0) { ctx.fillStyle = `rgba(200,230,255,${(flash % 4 < 2 ? 0.12 : 0.05)})`; ctx.fillRect(0, 0, W, H); flash--; }
+  positionLabels();
+  requestAnimationFrame(frame);
+}
+
+function drawTower(t) {
+  const g = towerGfx; if (!g) return;
+  ctx.drawImage(g.canvas, TX - g.ox, TY - g.oy);
+  const lx = TX + g.lamp[0], ly = TY + g.lamp[1];
+  // Foco: apunta a la isla seleccionada o barre el cielo
+  const idx = state ? state.islands.findIndex((i) => i.id === selected) : -1;
+  let target;
+  if (idx >= 0 && layoutCache[idx]) { const p = layoutCache[idx]; target = Math.atan2(p.y - 10 - ly, p.x - lx); }
+  else target = -Math.PI / 2 + Math.sin(t / 3500) * 0.9;
+  let diff = target - beamAngle; while (diff > Math.PI) diff -= 2 * Math.PI; while (diff < -Math.PI) diff += 2 * Math.PI;
+  beamAngle += diff * 0.05;
+  const len = idx >= 0 ? Math.hypot(layoutCache[idx].x - lx, layoutCache[idx].y - ly) + 6 : H * 0.9, spread = idx >= 0 ? 0.09 : 0.14;
+  const grad = ctx.createLinearGradient(lx, ly, lx + Math.cos(beamAngle) * len, ly + Math.sin(beamAngle) * len);
+  grad.addColorStop(0, "rgba(200,240,255,0.42)"); grad.addColorStop(1, "rgba(200,240,255,0)");
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(lx, ly);
+  ctx.lineTo(lx + Math.cos(beamAngle - spread) * len, ly + Math.sin(beamAngle - spread) * len);
+  ctx.lineTo(lx + Math.cos(beamAngle + spread) * len, ly + Math.sin(beamAngle + spread) * len); ctx.closePath(); ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = "#f2fcff"; ctx.fillRect(lx - 1, ly - 1, 3, 2);
+  if (Math.floor(t / 700) % 2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(TX + g.tip[0], TY + g.tip[1] - 1, 1, 2); }
+}
+
+// ---------- Etiquetas HTML sobre las islas ----------
+function renderLabels() {
+  $("labels").innerHTML = state.islands.map((i, k) => {
+    const b = i.tasks.filter((t) => t.blocked).length;
+    return `<div class="lbl" id="lb${k}">${esc(i.name)}<small>${i.tasks.length} tareas · ${i.agents.length} agentes${b ? ` · <span class="x">${b} bloq.</span>` : ""}</small></div>`;
+  }).join("");
+}
+function positionLabels() {
+  if (!state) return;
+  layoutCache.forEach((p, k) => {
+    const el = $("lb" + k), g = islandsGfx[k]; if (!el || !g) return;
+    const half = el.offsetWidth / 2 + 6;
+    el.style.left = Math.max(half, Math.min(main.clientWidth - half, p.x * PIX)) + "px"; el.style.top = (p.y - 12 - g.r * 8) * PIX + "px";
+    el.classList.toggle("sel", state.islands[k].id === selected);
+  });
+}
+
+cv.addEventListener("click", (e) => {
+  if (!state) return;
+  const r = cv.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * W, y = ((e.clientY - r.top) / r.height) * H;
+  let best = -1, bd = 1e9;
+  layoutCache.forEach((p, i) => { const d = Math.hypot(p.x - x, (p.y - 8 - y) * 1.6); if (d < bd) { bd = d; best = i; } });
+  if (best >= 0 && bd < 50) { selected = state.islands[best].id; store.set("torre.sel", selected); setTab("isla"); }
+  else { selected = null; store.set("torre.sel", ""); renderView(); }
+});
+
+// ---------- Panel lateral ----------
+function setTab(t) {
+  tab = t;
+  for (const id of ["tareas", "isla", "registro"]) $("t-" + id).setAttribute("aria-selected", String(id === t));
+  renderView();
+}
+for (const id of ["tareas", "isla", "registro"]) $("t-" + id).addEventListener("click", () => setTab(id));
+
+function renderView() {
+  const v = $("view");
+  if (!state) { v.innerHTML = `<p class="empty">Cargando la bahía…</p>`; return; }
+  if (tab === "tareas") {
+    const groups = state.islands.map((i) => ({ i, list: i.tasks.filter((t) => (filter === "todas" || (filter === "bloq" ? t.blocked : t.doing && !t.blocked)) && (!query || t.title.toLowerCase().includes(query))) })).filter((g) => g.list.length);
+    v.innerHTML = `<input id="q" type="search" placeholder="Buscar tarea" value="${esc(query)}" aria-label="Buscar tarea">
+      <div class="tools">${[["todas", "Todas"], ["bloq", "Bloqueadas"], ["curso", "En curso"]].map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+      ${groups.map(({ i, list }) => `<div class="grp" data-isl="${esc(i.id)}">🏝 ${esc(i.name)} <small>${list.length}</small></div>
+        ${list.map((t) => `<div class="task"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><small>#${t.number}${t.assignees.length ? " · " + esc(t.assignees.join(", ")) : ""}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div></div>`).join("")}`).join("") || `<p class="empty">Nada pendiente con este filtro.</p>`}`;
+    const q = $("q");
+    q.addEventListener("input", () => { query = q.value.toLowerCase(); const pos = q.selectionStart; renderView(); const n = $("q"); n.focus(); n.setSelectionRange(pos, pos); });
+    v.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; renderView(); }));
+    v.querySelectorAll("[data-isl]").forEach((b) => b.addEventListener("click", () => { selected = b.dataset.isl; store.set("torre.sel", selected); setTab("isla"); }));
+  } else if (tab === "isla") {
+    const i = state.islands.find((x) => x.id === selected) || state.islands[0];
+    if (!i) { v.innerHTML = `<p class="empty">No hay islas todavía.</p>`; return; }
+    const people = i.workers.filter((w) => !w.bot);
+    v.innerHTML = `<div class="isl"><h2>${esc(i.name)}</h2><p>${esc(i.description || i.id)} · <a href="${esc(i.url)}" target="_blank" rel="noopener">Abrir en GitHub</a></p>
+      <div class="stats"><div><b>${i.tasks.length}</b><span>pendientes</span></div><div><b style="color:var(--red)">${i.tasks.filter((t) => t.blocked).length}</b><span>bloqueos</span></div><div><b style="color:var(--cyan)">${i.agents.length}</b><span>agentes</span></div><div><b style="color:var(--green)">${i.done.length}</b><span>hechas 7d</span></div></div>
+      <h3>Trabajadores</h3>${people.map((w) => `<div class="who"><i style="background:${["#ff8f6b", "#b98cff", "#7de39b", "#f0d36b", "#6fb8ff"][hash(w.login) % 5]}"></i><div>${esc(w.login)}<small>${esc(w.doing.join(" · ") || w.tasks + " tareas")}</small></div></div>`).join("") || `<p class="empty">Nadie asignado. Asigna issues en GitHub para verlos aquí.</p>`}
+      <h3>Agentes</h3>${i.agents.map((a) => `<div class="who"><i style="background:${a.kind === "workflow" ? "#ffc35c" : a.bot ? "#6fdcff" : "#e6f4ff"}"></i><div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${a.kind === "workflow" ? "Workflow en marcha" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}</small></div></div>`).join("") || `<p class="empty">Ningún agente activo.</p>`}
+      <h3>Pendientes</h3>${i.tasks.map((t) => `<div class="task"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><small>#${t.number}</small></div></div>`).join("") || `<p class="empty">Sin tareas.</p>`}
+      <h3>Terminadas esta semana</h3>${i.done.map((d) => `<div class="task"><span class="dot" style="background:var(--green);box-shadow:0 0 8px var(--green)"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${d.type === "pr" ? "PR" : "#"}${d.number} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada aún.</p>`}</div>`;
+  } else {
+    const all = state.islands.flatMap((i) => i.done.map((d) => ({ ...d, isl: i.name }))).sort((a, b) => b.closedAt.localeCompare(a.closedAt));
+    v.innerHTML = all.map((d) => `<div class="task"><span class="dot" style="background:var(--green);box-shadow:0 0 8px var(--green)"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${esc(d.isl)} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada terminado en los últimos 7 días.</p>`;
+  }
+}
+
+// ---------- HUD ----------
+function renderHud() {
+  const T = state.totals || totalsOf(state);
+  $("num").textContent = T.open;
+  $("goal").textContent = `Objetivo semanal: ${T.done7d} de ${state.weeklyGoal} hechas`;
+  $("goalbar").style.width = Math.min(100, (T.done7d / Math.max(1, state.weeklyGoal)) * 100) + "%";
+  $("d-op").textContent = T.open; $("d-blk").textContent = T.blocked; $("d-ag").textContent = T.agents; $("d-wk").textContent = T.workers; $("d-dn").textContent = T.done7d;
+  $("d-api").textContent = state.rate ? `${state.rate.remaining}/${state.rate.limit}` : "–";
+  // Onda de actividad: terminadas por día en 7 días
+  const days = Array(7).fill(0);
+  for (const i of state.islands) for (const d of i.done) { const k = 6 - Math.floor((Date.now() - new Date(d.closedAt)) / 864e5); if (k >= 0 && k < 7) days[k]++; }
+  const max = Math.max(1, ...days);
+  const pts = days.map((n, k) => `${(k * 120) / 6},${20 - (n / max) * 17}`).join(" ");
+  $("wave").innerHTML = `<polyline points="${pts}" fill="none" stroke="#6fdcff" stroke-width="1.6"/>`;
+  $("sub").textContent = `${state.islands.length} islas · ${T.open} tareas · ${T.agents} agentes`;
+  const link = $("link");
+  link.className = mode === "demo" ? "demo" : mode === "err" ? "err" : "";
+  link.textContent = mode === "demo" ? "● Modo demostración" : mode === "err" ? "● Sin enlace" : "● Enlace en vivo";
+  $("tg").innerHTML = state.bot ? `📡 Bot de Telegram: <a href="https://t.me/${esc(state.bot)}" target="_blank" rel="noopener"><b>@${esc(state.bot)}</b></a> · te avisa de lo terminado y de los bloqueos` : `📡 Bot de Telegram: ${mode === "demo" ? "se activa al desplegar" : "configura TELEGRAM_BOT_USERNAME"}`;
+}
+function tick() {
+  const d = new Date();
+  $("clk").textContent = d.toLocaleTimeString("es-ES", { hour12: false });
+  $("date").textContent = "Hora estándar de Gotham · " + d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+}
+setInterval(tick, 1000); tick();
+
+function toast(text, blocked) {
+  const el = document.createElement("div"); if (blocked) el.className = "b"; el.textContent = text;
+  $("toast").prepend(el); setTimeout(() => el.remove(), 7000);
+}
+function flare(i) {
+  const p = layoutCache[i]; if (!p || reduce) return;
+  for (let k = 0; k < 40; k++) flares.push({ x: p.x, y: p.y - 30, vx: (Math.random() - 0.5) * 1.4, vy: -Math.random() * 1.6 - 0.4, life: 50 + Math.random() * 30 });
+}
+
+// Compara con el estado anterior para lanzar avisos visuales.
+function diff(a, b) {
+  if (!a) return;
+  const seen = new Set(a.islands.flatMap((i) => i.done.map((d) => i.id + d.number)));
+  const wasBlocked = new Set(a.islands.flatMap((i) => i.tasks.filter((t) => t.blocked).map((t) => i.id + t.number)));
+  b.islands.forEach((i, k) => {
+    for (const d of i.done) if (!seen.has(i.id + d.number)) { toast(`✅ ${i.name}: ${d.title}`); flare(k); }
+    for (const t of i.tasks) if (t.blocked && !wasBlocked.has(i.id + t.number)) toast(`🚧 ${i.name}: ${t.title}`, true);
+  });
+}
+
+// ---------- Carga de datos ----------
+async function load() {
+  let next;
+  try {
+    const res = await fetch("/api/state", { headers: { "x-dashboard-key": store.get("torre.key") || "" }, cache: "no-store" });
+    if (res.status === 401) { $("modal").classList.add("on"); $("kin").focus(); return; }
+    const ct = res.headers.get("content-type") || "";
+    if (!res.ok || !ct.includes("json")) throw Object.assign(new Error("sin servidor"), { soft: res.status === 404 || !ct.includes("json") });
+    next = await res.json();
+    if (next.error) throw new Error(next.error);
+    mode = "live";
+    $("note").hidden = !(next.errors && next.errors.length);
+    if (next.errors && next.errors.length) $("note").textContent = `No pude leer: ${next.errors.map((e) => e.repo).join(", ")}`;
+  } catch (e) {
+    if (state && mode === "live") { mode = "err"; renderHud(); return; }
+    next = demoState(); mode = "demo";
+    $("note").hidden = false; $("note").textContent = "Datos de ejemplo: despliega en Vercel para ver tus repos reales.";
+  }
+  next.totals = next.totals || totalsOf(next);
+  prev = state; state = next;
+  if (selected && !state.islands.some((i) => i.id === selected)) selected = null;
+  rebuild(); renderHud(); renderView();
+  diff(prev, state);
+}
+
+$("kf").addEventListener("submit", (e) => { e.preventDefault(); store.set("torre.key", $("kin").value); $("modal").classList.remove("on"); load(); });
+
+const ro = new ResizeObserver(() => resize());
+ro.observe(main);
+resize(); renderView(); load();
+setInterval(() => { if (mode !== "demo") load(); }, 45000);
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
