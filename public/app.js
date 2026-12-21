@@ -74,7 +74,7 @@ function demoState() {
   const I = (name, tipo, tasks, agents, workers, done, grupo = "Proyectos") => {
     const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
     const repo = "demo/" + id;
-    const T = tasks.map(([title, o = {}], k) => ({ key: `${repo}#${k + 1}`, repo, repoName: id, number: k + 1, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), due: o.due != null ? day(o.due) : null, createdAt: iso(200 - k), updatedAt: iso(k) }));
+    const T = tasks.map(([title, o = {}], k) => ({ key: `${repo}#${k + 1}`, repo, repoName: id, number: k + 1, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), due: o.due != null ? day(o.due) : null, hora: o.h || null, evento: !!o.ev, createdAt: iso(200 - k), updatedAt: iso(k) }));
     const A = agents.map(([kind, title, by, link]) => ({ kind, repo, title, by, bot: /claude|bot|actions/.test(by), number: 40 + ++seq, url: "#", tasks: link ? [`${repo}#${link}`] : [] }));
     const W = workers.map(([login, keys]) => ({ login, bot: /claude/.test(login), tasks: keys.length, doing: keys.map((k) => `#${k} ${tasks[k - 1][0]}`), taskKeys: keys.map((k) => `${repo}#${k}`) }));
     return { id, name, tipo, grupo, repos: [repo], url: "#", description: "Proyecto de ejemplo", tasks: T, agents: A, workers: W, done: done.map(([t, h], k) => ({ number: 90 + k, repo, title: t, url: "#", type: "issue", closedAt: iso(h) })) };
@@ -93,6 +93,7 @@ function demoState() {
       I("Melli 3D", "laboratorio", [], [], [], [["Abeja guiada por scroll", 60]]),
       I("Redes y Servicios", "ciudad", [["Práctica de subredes", { a: ["daniel"], due: 2 }], ["Examen parcial", { due: 12 }]], [], [["daniel", [1]]], [], "Asignaturas"),
       I("Medios de Transmisión", "puerto", [["Problemas de fibra óptica", { due: 6 }]], [], [], [["Resumen tema 2", 30]], "Asignaturas"),
+      I("Agenda", "catedral", [["Cita en el dentista", { due: 1, h: "10:30", ev: true }], ["Pagar la cuota del gimnasio", { due: 0 }], ["Cena de Navidad", { due: 3, h: "21:00", ev: true }]], [], [], [], "Agenda"),
     ],
   };
 }
@@ -681,7 +682,7 @@ function renderLabels() {
     const b = i.tasks.filter((t) => t.blocked).length;
     const name = i.name.length > 20 ? i.name.slice(0, 19) + "…" : i.name;
     const info = i.tasks.length || i.agents.length ? `${i.tasks.length} tareas${i.agents.length ? ` · ${i.agents.length} ag.` : ""}${b ? ` · <span class="x">${b} bloq.</span>` : ""}` : BIOMES[tipoOf(i)].label;
-    const tag = i.grupo && i.grupo !== "Proyectos" ? "📚 " : "";
+    const tag = i.grupo === "Agenda" ? "📅 " : i.grupo && i.grupo !== "Proyectos" ? "📚 " : "";
     return `<div class="lbl" id="lb${k}">${tag}${esc(name)}<small>${info}</small></div>`;
   }).join("");
 }
@@ -801,24 +802,26 @@ function renderCalendar(v) {
     const dots = list.slice(0, 4).map((t) => `<i style="background:${t.blocked ? "var(--red)" : islColor(t.isl.id)}"></i>`).join("");
     cells += `<button type="button" data-day="${ds}" class="${d.getMonth() !== m ? "out" : ""} ${ds === today ? "today" : ""} ${ds === calDay ? "sel" : ""} ${late ? "late" : ""}" aria-label="${fdate(ds, { weekday: "long", day: "numeric", month: "long" })}${list.length ? `, ${list.length} tareas` : ""}">${d.getDate()}<span class="dots">${dots}</span>${list.length > 4 ? `<span class="more">+${list.length - 4}</span>` : ""}</button>`;
   }
-  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button> · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div></div>`;
+  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${t.evento ? "📅 " : ""}${esc(t.title)}</a><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button>${t.hora ? " · " + esc(t.hora) : ""} · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div></div>`;
   let list;
   if (calDay) {
     const l = byDay.get(calDay) || [];
-    list = `<div class="day-h">${esc(fdate(calDay, { weekday: "long", day: "numeric", month: "long" }))}</div>${l.map(row).join("") || `<p class="empty">Nada vence este día.</p>`}`;
+    l.sort((a, b) => (a.hora || "99").localeCompare(b.hora || "99"));
+    list = `<div class="day-h">${esc(fdate(calDay, { weekday: "long", day: "numeric", month: "long" }))}</div>${l.map(row).join("") || `<p class="empty">Nada vence este día.</p>`}<button class="btn ghost addhere" type="button" data-add="${calDay}">＋ Añadir misión este día</button>`;
   } else {
     const upcoming = [...byDay.keys()].filter((d) => daysTo(d) <= 21).sort();
     const label = (d) => { const n = daysTo(d); return n < 0 ? `Vencida · ${fdate(d, { weekday: "short", day: "numeric", month: "short" })}` : n === 0 ? "Hoy" : n === 1 ? "Mañana" : fdate(d, { weekday: "long", day: "numeric", month: "short" }); };
     list = `<div class="day-h" style="color:var(--ink)">Próximas 3 semanas</div>` + (upcoming.map((d) => `<div class="day-h ${daysTo(d) < 0 ? "late" : ""}">${esc(label(d))}</div>${byDay.get(d).map(row).join("")}`).join("") || `<p class="empty">Ninguna fecha límite en las próximas 3 semanas.</p>`);
   }
-  v.innerHTML = `<div class="cal-h"><button type="button" id="cprev" aria-label="Mes anterior">‹</button><h2>${calMonth.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}</h2><button type="button" id="cnext" aria-label="Mes siguiente">›</button><button type="button" id="ctoday" style="padding:0 10px">Hoy</button></div>
+  v.innerHTML = `<div class="cal-h"><button type="button" id="cprev" aria-label="Mes anterior">‹</button><h2>${calMonth.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}</h2><button type="button" id="cnext" aria-label="Mes siguiente">›</button><button type="button" id="ctoday" style="padding:0 10px">Hoy</button><button type="button" class="btn calnew" data-add="${calDay || ""}">＋ Nueva</button></div>
     <div class="cal">${["L", "M", "X", "J", "V", "S", "D"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells}</div>
     ${list}
-    <div class="help"><b>Cómo poner una fecha límite</b><br>En la issue de GitHub escribe <code>Fecha límite: 2026-12-31</code>, asígnale un <i>milestone</i> con fecha, o crea la tarea desde Telegram con <code>/nueva isla título @2026-12-31</code>. Cada mañana el bot te avisa de lo que vence.</div>`;
+    <div class="help"><b>Cómo añadir fechas</b><br>Pulsa <b>＋ Nueva</b> (o elige un día y «Añadir misión») para crear una tarea o un evento: se guarda como issue en el repo de la isla y aparece en Misiones. Los eventos sin isla van a la isla Agenda (privada). También puedes poner en una issue de GitHub <code>Fecha límite: 2026-12-31</code>, asígnale un <i>milestone</i> con fecha, o crea la tarea desde Telegram con <code>/nueva isla título @2026-12-31</code>. Cada mañana el bot te avisa de lo que vence.</div>`;
   $("cprev").onclick = () => { calMonth = new Date(y, m - 1, 1); renderView(); };
   $("cnext").onclick = () => { calMonth = new Date(y, m + 1, 1); renderView(); };
   $("ctoday").onclick = () => { const d = new Date(); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calDay = null; renderView(); };
   v.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { calDay = calDay === b.dataset.day ? null : b.dataset.day; renderView(); }));
+  v.querySelectorAll("[data-add]").forEach((b) => b.addEventListener("click", () => openMission(b.dataset.add || undefined)));
   bindHover(v);
 }
 
@@ -917,12 +920,125 @@ async function load() {
   }
   next.totals = next.totals || totalsOf(next);
   for (const i of next.islands) for (const t of i.tasks) t.key = t.key || `${i.id}#${t.number}`;
+  mergePending(next);
   prev = state; state = next;
   if (selected && !state.islands.some((i) => i.id === selected)) selected = null;
-  rebuild(); renderHud(); renderView();
+  rebuild(); renderHud(); renderView(); renderMissions();
   diff(prev, state);
+  alertDue();
 }
 $("kf").addEventListener("submit", (e) => { e.preventDefault(); store.set("torre.key", $("kin").value); $("modal").classList.remove("on"); load(); });
+
+// ================= Misiones: tareas y eventos con fecha, como avisos a la derecha del mapa =================
+let pending = [];               // creadas desde la web que el servidor aún no devuelve (su caché tarda hasta 1 min)
+const fresh = new Set();         // recién creadas: parpadean al aparecer
+let misOpen = store.get("torre.mis") !== "0" && !matchMedia("(max-width:860px)").matches;
+function addTask(s, m) {
+  let isl = s.islands.find((i) => i.id === m.islandId) || s.islands.find((i) => i.name === m.island);
+  if (!isl) { isl = { id: m.islandId, name: m.island, tipo: "catedral", grupo: "Agenda", repos: [m.repo], url: "", description: "", tasks: [], agents: [], workers: [], done: [] }; s.islands.push(isl); }
+  if (isl.tasks.some((t) => t.key === m.key)) return false;
+  isl.tasks.push({ key: m.key, repo: m.repo, repoName: (m.repo || "").split("/")[1], number: m.number, title: m.title, url: m.url, labels: m.evento ? ["evento"] : [], assignees: [], blocked: false, doing: false, due: m.due, hora: m.hora, evento: m.evento, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+  return true;
+}
+function mergePending(s) {
+  pending = pending.filter((m) => Date.now() - m.at < 5 * 60e3 && !s.islands.some((i) => i.tasks.some((t) => t.key === m.key)));
+  for (const m of pending) addTask(s, m);
+  s.totals = totalsOf(s);
+}
+function missions() {
+  return state.islands.flatMap((i) => i.tasks.filter((t) => t.due && daysTo(t.due) <= 14).map((t) => ({ ...t, isl: i })))
+    .sort((a, b) => a.due.localeCompare(b.due) || (a.hora || "99").localeCompare(b.hora || "99"));
+}
+function whenTxt(t) {
+  const n = daysTo(t.due), h = t.hora ? ` · ${t.hora}` : "";
+  return (n < 0 ? `Vencida hace ${-n} d` : n === 0 ? "Hoy" : n === 1 ? "Mañana" : n < 7 ? fdate(t.due, { weekday: "long" }) : fdate(t.due, { weekday: "short", day: "numeric", month: "short" })) + h;
+}
+function renderMissions() {
+  if (!state) return;
+  const all = missions(), shown = all.slice(0, 8);
+  $("mis").classList.toggle("open", misOpen);
+  $("mis-min").setAttribute("aria-expanded", misOpen);
+  $("mis-min").textContent = misOpen ? "–" : "▾";
+  const urg = all.filter((t) => daysTo(t.due) <= 1).length;
+  $("mis-n").textContent = all.length; $("mis-n").className = urg ? "u" : "";
+  $("mis-list").innerHTML = shown.map((t) => {
+    const n = daysTo(t.due), c = islColor(t.isl.id);
+    return `<button type="button" class="mc ${n < 0 ? "late" : n <= 1 ? "urg" : ""} ${fresh.has(t.key) ? "new" : ""}" style="--c:${c}" data-mk="${esc(t.key)}" data-mi="${esc(t.isl.id)}">
+      <small><i>${t.evento ? "📅 EVENTO" : "⚑ TAREA"}</i> · ${esc(t.isl.name)}</small><b>${esc(t.title)}</b><span class="w">${esc(whenTxt(t))}</span></button>`;
+  }).join("") + (all.length > shown.length ? `<button type="button" class="mc more" id="mis-more">+${all.length - shown.length} más en el calendario</button>` : "")
+    + (all.length ? "" : `<p class="mis-empty">Sin misiones en las próximas 2 semanas.<br>Pulsa ＋ para crear una.</p>`);
+  $("mis-list").querySelectorAll("[data-mk]").forEach((b) => {
+    b.addEventListener("click", () => { hlKey = b.dataset.mk; focusIsland(b.dataset.mi, false); setTimeout(() => { if (hlKey === b.dataset.mk) hlKey = null; }, 4000); });
+    b.addEventListener("mouseenter", () => { hlKey = b.dataset.mk; }); b.addEventListener("mouseleave", () => { hlKey = null; });
+  });
+  const more = $("mis-more"); if (more) more.addEventListener("click", () => { calDay = null; $("t-calendario").click(); });
+}
+function alertDue() {
+  let seen; try { seen = new Set(JSON.parse(sessionStorage.getItem("torre.avisadas") || "[]")); } catch { seen = new Set(); }
+  const soon = missions().filter((t) => daysTo(t.due) <= 1 && !seen.has(t.key + t.due));
+  if (soon.length <= 2) soon.forEach((t, k) => setTimeout(() => toast(`${daysTo(t.due) < 0 ? "⚠️ Vencida" : daysTo(t.due) === 0 ? "⏰ Hoy" : "🔔 Mañana"}${t.hora ? " " + t.hora : ""}: ${t.title} · ${t.isl.name}`, daysTo(t.due) < 0), 600 + k * 900));
+  else {
+    const late = soon.filter((t) => daysTo(t.due) < 0).length, hoy = soon.filter((t) => daysTo(t.due) === 0).length, man = soon.length - late - hoy;
+    setTimeout(() => toast(`🔔 Misiones: ${[late && `${late} vencidas`, hoy && `${hoy} para hoy`, man && `${man} para mañana`].filter(Boolean).join(" · ")}`, late > 0), 600);
+  }
+  soon.forEach((t) => seen.add(t.key + t.due));
+  try { sessionStorage.setItem("torre.avisadas", JSON.stringify([...seen])); } catch {}
+}
+$("mis-min").addEventListener("click", () => { misOpen = !misOpen; store.set("torre.mis", misOpen ? "1" : "0"); renderMissions(); });
+$("mis-add").addEventListener("click", () => openMission());
+
+// ---------- Formulario de nueva misión ----------
+function openMission(date) {
+  if (!state) return;
+  const f = $("mf"), sel = f.isla;
+  const grupos = [...new Set(state.islands.map((i) => i.grupo || "Proyectos"))].sort((a, b) => (b === "Agenda") - (a === "Agenda"));
+  sel.innerHTML = grupos.map((g) => `<optgroup label="${esc(g)}">${state.islands.filter((i) => (i.grupo || "Proyectos") === g && i.repos?.length).map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
+  const agenda = state.islands.find((i) => i.grupo === "Agenda");
+  f.reset(); f.tipo.value = "tarea";
+  f.fecha.value = date || calDay || todayStr();
+  sel.value = (view === "island" && selected) ? selected : agenda ? agenda.id : (selected || sel.options[0]?.value || "");
+  $("mf-err").textContent = "";
+  $("mmodal").classList.add("on");
+  setTimeout(() => f.titulo.focus(), 30);
+}
+function closeMission() { $("mmodal").classList.remove("on"); }
+$("mf-cancel").addEventListener("click", closeMission);
+$("mmodal").addEventListener("click", (e) => { if (e.target === $("mmodal")) closeMission(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && $("mmodal").classList.contains("on")) closeMission(); });
+$("mf").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.target, btn = $("mf-ok"), err = $("mf-err");
+  const isl = state.islands.find((i) => i.id === f.isla.value);
+  const body = { titulo: f.titulo.value.trim(), fecha: f.fecha.value, hora: f.hora.value, tipo: f.tipo.value, isla: isl ? isl.name : "", nota: f.nota.value.trim() };
+  if (!body.titulo || !body.fecha) { err.textContent = "Pon un título y una fecha."; return; }
+  btn.disabled = true; btn.textContent = "Creando…"; err.textContent = "";
+  try {
+    let m;
+    if (mode === "demo") {
+      const n = 100 + Math.floor(Math.random() * 900);
+      m = { key: `${isl.repos[0]}#${n}`, repo: isl.repos[0], number: n, title: body.titulo, url: "#", due: body.fecha, hora: body.hora || null, evento: body.tipo === "evento", island: isl.name, islandId: isl.id };
+    } else {
+      const res = await fetch("/api/tareas", { method: "POST", headers: { "content-type": "application/json", "x-dashboard-key": store.get("torre.key") || "" }, body: JSON.stringify(body) });
+      if (res.status === 401) { closeMission(); $("modal").classList.add("on"); $("kin").focus(); return; }
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok || !out.ok) throw new Error(out.error || `error ${res.status}`);
+      m = out.mision;
+    }
+    m.at = Date.now();
+    if (mode !== "demo") pending.push(m);
+    const added = addTask(state, m); state.totals = totalsOf(state);
+    fresh.add(m.key); setTimeout(() => { fresh.delete(m.key); renderMissions(); }, 6000);
+    if (!misOpen) { misOpen = true; }
+    closeMission();
+    if (added) rebuild();
+    renderHud(); renderView(); renderMissions();
+    toast(`${m.evento ? "📅 Evento" : "⚑ Misión"} creada: ${m.title} · ${m.island} · ${whenTxt(m)}`);
+    const k = state.islands.findIndex((i) => i.id === m.islandId); if (k >= 0) flare(k);
+  } catch (ex) {
+    err.textContent = "No se pudo crear: " + ex.message;
+  } finally { btn.disabled = false; btn.textContent = "Crear misión"; }
+});
+
 
 towerGfx = buildTower();
 new ResizeObserver(() => resize()).observe(main);
