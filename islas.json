@@ -1,5 +1,5 @@
 {
-  "_ayuda": "Cada isla es un proyecto. 'repos' son los repositorios de GitHub que alimentan sus tareas (puede haber varios o ninguno). 'tipo' cambia el aspecto: ciudad, bosque, puerto, fabrica, laboratorio, catedral, nieve o jardin. Si borras este archivo, cada repo tuyo será una isla. 'grupos' añade islas automáticamente: cada repo tuyo (también privado) con ese tema (topic) en GitHub, o cuya descripción empiece por el prefijo, se convierte en isla del grupo; su nombre sale de la descripción del repo.",
+  "_ayuda": "Cada isla es un proyecto. 'repos' son los repositorios de GitHub que alimentan sus tareas (puede haber varios o ninguno). 'tipo' cambia el aspecto: ciudad, bosque, puerto, fabrica, laboratorio, catedral, nieve o jardin. Si borras este archivo, cada repo tuyo será una isla. 'grupos' añade islas automáticamente: cada repo tuyo (también privado) con ese tema (topic) en GitHub, o cuya descripción empiece por el prefijo, se convierte en isla del grupo; su nombre sale de la descripción del repo. El grupo Agenda recoge los eventos y tareas creados desde la web sin isla.",
   "islas": [
     {"nombre": "Torre de control", "repos": ["danielduranmoya-spec/torre-de-control"], "tipo": "laboratorio"},
     {"nombre": "CV Almendralejo", "repos": ["danielduranmoya-spec/cv-almendralejo-web"], "tipo": "ciudad"},
@@ -13,6 +13,7 @@
     {"nombre": "Melli 3D", "repos": ["danielduranmoya-spec/melli-3d"], "tipo": "nieve"}
   ],
   "grupos": [
-    {"nombre": "Asignaturas", "tema": "asignatura", "prefijo": "Asignatura:"}
+    {"nombre": "Asignaturas", "tema": "asignatura", "prefijo": "Asignatura:"},
+    {"nombre": "Agenda", "tema": "agenda", "prefijo": "Agenda:", "tipo": "catedral"}
   ]
 }
