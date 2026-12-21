@@ -2,12 +2,13 @@
 
 Un panel de mando con estética de videojuego noir para tus proyectos de GitHub, con un bot de Telegram que te avisa y con el que puedes hablar.
 
-- **Cada repositorio es una isla** de pixel art isométrico en una bahía nocturna.
-- **Edificios = tareas pendientes** (issues abiertas). Ventanas ámbar: en curso. Ventanas rojas y baliza: bloqueada.
-- **Trabajadores** = personas asignadas a issues, caminando por su isla.
-- **Agentes** = PRs abiertas y workflows de GitHub Actions en marcha, como drones que orbitan la isla (cian: bot/IA, blanco: persona, ámbar: workflow).
-- **La torre central** apunta su foco a la isla que selecciones. Los enlaces punteados se animan cuando una isla tiene agentes trabajando.
-- **Lateral**: tareas pendientes con filtros y búsqueda, ficha de cada isla y registro de lo terminado en 7 días.
+- **Cada proyecto es una isla** de pixel art isométrico en una bahía nocturna, con su propio bioma: ciudad, bosque, puerto, fábrica, laboratorio, catedral, nieve o jardín. Las islas con más actividad quedan más cerca de la torre.
+- **Edificios = tareas pendientes** (issues abiertas), con el estilo del bioma. Ventanas ámbar: en curso. Ventanas rojas y baliza: bloqueada.
+- **Pulsa una isla y la cámara se acerca**: cada edificio lleva su etiqueta con la tarea, la fecha límite y quién trabaja en ella. Rueda para zoom, arrastra para moverte, Esc o «← Bahía» para volver.
+- **Trabajadores** = personas (o bots) asignadas a issues, trabajando junto al edificio de su tarea.
+- **Agentes** = PRs abiertas y workflows en marcha, como drones. Una PR que diga `Closes #12` (o «cierra #12») se queda sobre el edificio de la tarea 12 escaneándolo; las demás orbitan la isla.
+- **La torre central** proyecta en el cielo una señal luminosa con un murciélago (dibujo propio) y el contador de tareas pendientes.
+- **Lateral**: tareas con filtros y búsqueda, **calendario** de fechas límite, ficha de cada isla y registro de lo terminado en 7 días.
 - **Telegram**: avisos de tareas terminadas, PRs integradas, bloqueos y workflows fallidos; comandos y chat con Claude.
 
 ## Cómo funciona
@@ -36,6 +37,18 @@ No necesita base de datos: GitHub es la fuente de verdad. Los tokens viven solo 
 | Una tarea bloqueada | Etiqueta `bloqueado` (o `blocked`) |
 | Una tarea terminada | Cierra la issue como completada |
 | Un agente trabajando | Una PR abierta o un workflow en marcha |
+| Un agente en una tarea concreta | En la PR escribe `Closes #12` |
+| Una fecha límite | En la issue escribe `Fecha límite: 2026-12-31`, o ponle un *milestone* con fecha |
+
+## Islas: `islas.json`
+
+Cada entrada es un proyecto: su nombre, sus repos (uno, varios o ninguno) y su bioma.
+
+```json
+{ "nombre": "CRM iZone", "repos": ["usuario/crm-izone"], "tipo": "fabrica" }
+```
+
+El orden no importa: las islas con más tareas y agentes se colocan cerca de la torre. Si borras `islas.json`, cada repo tuyo (no fork, no archivado) es una isla y el bioma se elige solo. Si el repo de la torre es público, recuerda que `islas.json` también lo es: no pongas ahí nombres de repos privados que no quieras enseñar.
 
 ## Puesta en marcha (unos 15 minutos)
 
@@ -46,8 +59,9 @@ No necesita base de datos: GitHub es la fuente de verdad. Los tokens viven solo 
 5. **Importa el repo en Vercel** (vercel.com → Add New → Project). No hace falta configurar nada de build.
 6. **Añade las variables de entorno** de `.env.example` en *Settings → Environment Variables*. Inventa cadenas largas para `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `DASHBOARD_KEY` y `SETUP_KEY`. Deja `TELEGRAM_CHAT_ID` vacío por ahora y despliega.
 7. **Conecta los webhooks**: abre `https://TU-APP.vercel.app/api/setup?key=TU_SETUP_KEY`. Registra el bot y crea el webhook en cada isla.
-8. **Averigua tu chat id**: escribe `/start` a tu bot. Te responderá con tu id. Ponlo en `TELEGRAM_CHAT_ID` y vuelve a desplegar. Desde ese momento el bot solo te responde a ti.
-9. **Abre el panel** en `https://TU-APP.vercel.app` y escribe tu `DASHBOARD_KEY`.
+8. **Recordatorio diario**: añade la variable `CRON_SECRET` (una cadena larga inventada). Vercel llamará a `/api/recordatorio` cada día a las 7:00 UTC (8:00 en España en invierno) y el bot te avisará de lo que vence hoy, mañana o ya ha vencido.
+9. **Averigua tu chat id**: escribe `/start` a tu bot. Te responderá con tu id. Ponlo en `TELEGRAM_CHAT_ID` y vuelve a desplegar. Desde ese momento el bot solo te responde a ti.
+10. **Abre el panel** en `https://TU-APP.vercel.app` y escribe tu `DASHBOARD_KEY`.
 
 Si añades islas nuevas (o cambias `GOTHAM_REPOS`), vuelve a abrir `/api/setup` para crear sus webhooks.
 
@@ -60,7 +74,8 @@ Si añades islas nuevas (o cambias `GOTHAM_REPOS`), vuelve a abrir `/api/setup` 
 | `/tareas [isla]` | Tareas pendientes |
 | `/bloqueos` | Lo que está atascado |
 | `/hechas` | Lo terminado en 7 días |
-| `/nueva isla título` | Crea una issue |
+| `/calendario [días]` | Fechas límite próximas (30 días por defecto) |
+| `/nueva isla título @2026-12-31` | Crea una issue, con fecha límite opcional |
 | `/hecha isla número` | Cierra una issue |
 | Cualquier otro texto | Claude te responde con el estado real |
 
@@ -74,4 +89,4 @@ Abre `public/index.html` con cualquier servidor estático: sin API muestra datos
 
 - El estilo es propio, inspirado en el noir gótico: no usa logos ni personajes con copyright.
 - El chat usa `claude-opus-5-5` con esfuerzo bajo para responder rápido. Puedes cambiarlo con `CLAUDE_MODEL`.
-- La API de GitHub permite 5.000 peticiones por hora; el panel se actualiza cada 45 s y el servidor guarda 25 s de caché, así que con 8 islas y el panel abierto se gastan unas 2.600/h como mucho.
+- La API de GitHub permite 5.000 peticiones por hora. El servidor guarda 60 s de caché y usa peticiones condicionales (ETag): las respuestas sin cambios no gastan cuota, así que con 30 islas y el panel abierto todo el día sobra margen.

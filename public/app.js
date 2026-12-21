@@ -1,0 +1,888 @@
+// Torre de control: mapa de islas, cámara, panel lateral y calendario.
+{
+// ================= Utilidades =================
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const hash = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = (seed) => () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const store = { get(k) { try { return localStorage.getItem(k); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, v); } catch {} } };
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const ago = (iso) => { const m = Math.round((Date.now() - new Date(iso)) / 60000); return m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : `hace ${Math.round(m / 1440)} d`; };
+const ymd = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const todayStr = () => ymd(new Date());
+const daysTo = (d) => Math.round((new Date(d + "T00:00:00") - new Date(todayStr() + "T00:00:00")) / 864e5);
+const fdate = (d, o = { day: "numeric", month: "short" }) => new Date(d + "T12:00:00").toLocaleDateString("es-ES", o);
+const islColor = (id) => `hsl(${hash(id) % 360} 75% 64%)`;
+const WCOL = ["#ff8f6b", "#b98cff", "#7de39b", "#f0d36b", "#6fb8ff", "#ff7fb5"];
+function dueChip(d) {
+  if (!d) return "";
+  const n = daysTo(d);
+  const txt = n === 0 ? "hoy" : n === 1 ? "mañana" : n < 0 ? `vencida ${fdate(d)}` : fdate(d);
+  return `<span class="due ${n < 0 ? "late" : n <= 2 ? "soon" : ""}">📅 ${esc(txt)}</span>`;
+}
+
+// ================= Datos de ejemplo (sin servidor) =================
+function demoState() {
+  const now = Date.now();
+  const iso = (h) => new Date(now - h * 3600e3).toISOString();
+  const day = (n) => ymd(new Date(now + n * 864e5));
+  let seq = 0;
+  const I = (name, tipo, tasks, agents, workers, done) => {
+    const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
+    const repo = "demo/" + id;
+    const T = tasks.map(([title, o = {}], k) => ({ key: `${repo}#${k + 1}`, repo, repoName: id, number: k + 1, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), due: o.due != null ? day(o.due) : null, createdAt: iso(200 - k), updatedAt: iso(k) }));
+    const A = agents.map(([kind, title, by, link]) => ({ kind, repo, title, by, bot: /claude|bot|actions/.test(by), number: 40 + ++seq, url: "#", tasks: link ? [`${repo}#${link}`] : [] }));
+    const W = workers.map(([login, keys]) => ({ login, bot: /claude/.test(login), tasks: keys.length, doing: keys.map((k) => `#${k} ${tasks[k - 1][0]}`), taskKeys: keys.map((k) => `${repo}#${k}`) }));
+    return { id, name, tipo, repos: [repo], url: "#", description: "Proyecto de ejemplo", tasks: T, agents: A, workers: W, done: done.map(([t, h], k) => ({ number: 90 + k, repo, title: t, url: "#", type: "issue", closedAt: iso(h) })) };
+  };
+  return {
+    demo: true, generatedAt: new Date().toISOString(), weeklyGoal: 10, bot: null, rate: { remaining: 4980, limit: 5000 }, errors: [],
+    islands: [
+      I("Torre de control", "laboratorio", [["Calendario de fechas límite", { a: ["daniel"], due: 0 }], ["Zoom por isla con agentes", { d: true, due: 1 }], ["Recordatorio diario por Telegram", { due: 3 }], ["Probar el bot en el móvil"]], [["pr", "Calendario y zoom de islas", "claude", 2], ["workflow", "Desplegar en Vercel", "github-actions"]], [["daniel", [1]]], [["Batseñal nueva", 3], ["Webhooks de GitHub", 26]]),
+      I("CV Almendralejo", "ciudad", [["Galería de partidos", { a: ["daniel"], due: 5 }], ["Calendario de la liga", { due: 9 }], ["Patrocinadores en el pie"], ["Optimizar el modelo 3D", { b: true }], ["Formulario de socios", { due: -2 }]], [["pr", "Galería con lightbox", "claude", 1]], [["daniel", [1]]], [["Hero con balón 3D", 40]]),
+      I("CRM iZone", "fabrica", [["Importar clientes desde CSV", { a: ["claude"], due: 2 }], ["Panel de ventas", { d: true }], ["Permisos por rol", { b: true, due: -1 }], ["Exportar a PDF"], ["Emails automáticos", { due: 14 }], ["Búsqueda global"]], [["pr", "Importador CSV", "claude", 1], ["pr", "Gráfica de ventas", "daniel", 2]], [["claude", [1]], ["daniel", [2]]], [["Login con Google", 30], ["Ficha de cliente", 70]]),
+      I("Lara Fotografías", "catedral", [["Portfolio de bodas", { due: 6 }], ["Reservas de sesión", { a: ["daniel"] }]], [], [["daniel", [2]]], [["Galería en masonry", 50]]),
+      I("Life App", "jardin", [["Hábitos diarios", { a: ["daniel"], due: 4 }], ["Recordatorios", { d: true }], ["Gráfica semanal"]], [["pr", "Racha de hábitos", "claude", 1]], [["daniel", [1]]], []),
+      I("La Valenciana", "puerto", [["Carta de helados", { due: 8 }], ["Mapa de la tienda"]], [["pr", "Carta con filtros", "claude", 1]], [], [["Logo vectorial", 90]]),
+      I("Santuario Brainrot", "catedral", [], [], [], [["Vídeo de presentación", 120]]),
+      I("Web personal", "ciudad", [["Caso de estudio Melli", { due: 11 }]], [], [], [["Modo oscuro", 20]]),
+      I("AMV Salón Barbería", "bosque", [["Reservas con depósito", { b: true }], ["Reseñas de Google", { due: 7 }]], [["workflow", "Tests de reservas", "github-actions"]], [], []),
+      I("La Duquesita", "puerto", [], [], [], []),
+      I("Bocatería Badulaque", "fabrica", [["Pedidos por WhatsApp", { a: ["daniel"], due: 1 }]], [], [["daniel", [1]]], []),
+      I("Demo Floristería", "jardin", [], [], [], []),
+      I("Demo Hotel", "nieve", [["Motor de reservas", { due: 20 }]], [], [], []),
+      I("Demo Gimnasio", "fabrica", [], [], [], []),
+      I("La Piel del Oso", "bosque", [], [], [], []),
+      I("Laja Bodega", "nieve", [["Botella 3D más ligera", { d: true }]], [["pr", "Comprimir texturas", "claude", 1]], [], []),
+      I("Melli 3D", "laboratorio", [], [], [], [["Abeja guiada por scroll", 60]]),
+      I("Áncora Fisio", "jardin", [], [], [], []),
+    ],
+  };
+}
+function totalsOf(s) {
+  const I = s.islands;
+  return {
+    open: I.reduce((n, i) => n + i.tasks.length, 0),
+    blocked: I.reduce((n, i) => n + i.tasks.filter((t) => t.blocked).length + i.agents.filter((a) => a.blocked).length, 0),
+    done7d: I.reduce((n, i) => n + i.done.length, 0),
+    agents: I.reduce((n, i) => n + i.agents.length, 0),
+    workers: new Set(I.flatMap((i) => i.workers.map((w) => w.login))).size,
+  };
+}
+
+// ================= Estado de la interfaz =================
+let state = null, prev = null, selected = store.get("torre.sel") || null, tab = "tareas", filter = "todas", query = "", mode = "live";
+let calMonth = (() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); })(), calDay = null, hlKey = null;
+
+// ================= Lienzo y cámara =================
+const cv = $("cv"), ctx = cv.getContext("2d"), main = $("main");
+let VW = 800, VH = 600;
+const cam = { x: 0, y: 0, s: 1 }, camT = { x: 0, y: 0, s: 1 }, fit = { x: 0, y: 0, s: 1 };
+let view = "overview"; // overview | island | free
+let towerGfx = null, gfx = [], pos = [], skyGfx = null, drops = [], shimmer = [], fogs = [], flares = [];
+let flash = 0, nextFlash = performance.now() + 15000;
+
+function mk(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); const x = c.getContext("2d"); x.imageSmoothingEnabled = false; return [c, x]; }
+const w2s = (x, y) => [(x - cam.x) * cam.s + VW / 2, (y - cam.y) * cam.s + VH / 2];
+const s2w = (x, y) => [(x - VW / 2) / cam.s + cam.x, (y - VH / 2) / cam.s + cam.y];
+
+// ---------- Biomas ----------
+const BIOMES = {
+  ciudad:      { tiles: ["#2b3b4c", "#2f4152", "#283646"], hi: "#3d5266", l: "#1a2532", r: "#121b26", label: "Ciudad" },
+  bosque:      { tiles: ["#1f3b2b", "#234330", "#1c3527"], hi: "#2f5a3e", l: "#2e251b", r: "#201a13", label: "Bosque" },
+  puerto:      { tiles: ["#5a4c36", "#615239", "#544731"], hi: "#7a6748", l: "#3a3125", r: "#2a231a", label: "Puerto" },
+  fabrica:     { tiles: ["#3b3633", "#403a36", "#36312e"], hi: "#544b45", l: "#2a2420", r: "#1e1a17", label: "Fábrica" },
+  laboratorio: { tiles: ["#1f3e47", "#23464f", "#1c3840"], hi: "#2f6370", l: "#152a31", r: "#0f1f25", label: "Laboratorio" },
+  catedral:    { tiles: ["#34304a", "#3a3552", "#2f2b43"], hi: "#4a4466", l: "#221f33", r: "#181626", label: "Catedral" },
+  nieve:       { tiles: ["#b9c9d8", "#c6d4e1", "#adbdcc"], hi: "#e4eef6", l: "#6f8598", r: "#53687a", label: "Nieve" },
+  jardin:      { tiles: ["#2c4a2a", "#30522d", "#284426"], hi: "#3f6a3a", l: "#3a2c1e", r: "#2a2016", label: "Jardín" },
+};
+const TIPOS = Object.keys(BIOMES);
+const tipoOf = (isl) => (BIOMES[isl.tipo] ? isl.tipo : TIPOS[hash(isl.id) % TIPOS.length]);
+
+const TILE = {};
+function tile(top, l, r, hi) {
+  const key = top + l + r + hi;
+  if (TILE[key]) return TILE[key];
+  const [c, x] = mk(16, 14);
+  for (let col = 0; col < 16; col++) { const d = col < 8 ? col : 15 - col; x.fillStyle = col < 8 ? l : r; x.fillRect(col, 4 + Math.floor(d / 2), 1, 6); }
+  [4, 8, 12, 16, 16, 12, 8, 4].forEach((w, y) => { x.fillStyle = y < 2 ? hi : top; x.fillRect(8 - w / 2, y, w, 1); });
+  return (TILE[key] = c);
+}
+
+// Prisma isométrico: paredes izquierda/derecha y tapa. Devuelve la y de la cumbre.
+function prism(x, X, Y, hw, h, top, l, r) {
+  for (let dx = -hw; dx < hw; dx++) {
+    const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2);
+    x.fillStyle = dx < 0 ? l : r; x.fillRect(X + dx, Y - h + s, 1, h + 1);
+    if (top) { x.fillStyle = top; x.fillRect(X + dx, Y - h - s, 1, 2 * s + 1); }
+  }
+  return Y - h - Math.floor(hw / 2);
+}
+function windows(x, X, Y, hw, h, st, R, lit = "#ffc35c", dark = "#1c2836", step = 4, p = 0.2) {
+  const c = st === "b" ? ["#ff5a4e", "#5a2020", 0.6] : st === "d" ? ["#ffc35c", "#5b4824", 0.65] : [lit, dark, p];
+  for (let dx = -hw + 1; dx < hw - 1; dx += 2) {
+    const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2);
+    for (let wy = Y - h + s + 3; wy < Y + s - 2; wy += step) { x.fillStyle = R() < c[2] ? c[0] : c[1]; x.fillRect(X + dx, wy, 1, 2); }
+  }
+}
+function roofPyr(x, X, Y, hw, h, ph, cl, cr) {
+  for (let dx = -hw; dx < hw; dx++) {
+    const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2), hh = Math.round(ph * (1 - Math.abs(dx + 0.5) / hw));
+    x.fillStyle = dx < 0 ? cl : cr; x.fillRect(X + dx, Y - h - s - hh, 1, hh + 2 * s + 1);
+  }
+  return Y - h - Math.floor(hw / 2) - ph;
+}
+function roofDome(x, X, Y, hw, h, cl, cr, hi) {
+  let topY = Y;
+  for (let dx = -hw; dx < hw; dx++) {
+    const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2), f = (dx + 0.5) / hw, hh = Math.round(Math.sqrt(Math.max(0, 1 - f * f)) * hw * 0.85);
+    x.fillStyle = dx === -2 || dx === -3 ? hi : dx < 0 ? cl : cr; x.fillRect(X + dx, Y - h - s - hh, 1, hh + 2 * s + 1);
+    topY = Math.min(topY, Y - h - s - hh);
+  }
+  return topY;
+}
+function pine(x, X, Y, R, snow) {
+  const h = 6 + Math.floor(R() * 5);
+  x.fillStyle = "#3b2a1a"; x.fillRect(X, Y - 2, 1, 2);
+  for (let k = 0; k < h; k++) { const w = Math.max(1, Math.round((k / h) * 4)); x.fillStyle = k % 3 === 0 && snow ? "#e8f1f7" : k % 2 ? "#1d4a30" : "#245a3a"; x.fillRect(X - w + 1, Y - 2 - h + k, 2 * w - 1, 1); }
+}
+function bush(x, X, Y, R, col = "#2f6a35") {
+  x.fillStyle = col; x.fillRect(X - 2, Y - 3, 5, 3); x.fillRect(X - 1, Y - 4, 3, 1);
+  x.fillStyle = "#4b8a45"; x.fillRect(X - 1, Y - 4, 1, 1);
+  if (R() < 0.6) { x.fillStyle = ["#ff7fb5", "#ffd66b", "#c79bff"][Math.floor(R() * 3)]; x.fillRect(X + Math.round(R() * 2 - 1), Y - 3, 1, 1); }
+}
+
+// Un edificio por tarea, con el estilo del bioma. fx recoge humo y luces animadas.
+function building(x, tipo, X, Y, R, st, fx) {
+  let top;
+  switch (tipo) {
+    case "bosque": case "nieve": {
+      const hw = 4, h = 6 + Math.floor(R() * 3);
+      prism(x, X, Y, hw, h, null, "#5a3d26", "#432c1b");
+      windows(x, X, Y, hw, h, st, R, "#ffcf7a", "#2a1c12", 4, 0.5);
+      top = roofPyr(x, X, Y, hw + 1, h, 5 + Math.floor(R() * 2), tipo === "nieve" ? "#eef5fa" : "#2d4a33", tipo === "nieve" ? "#bccbd8" : "#203826");
+      if (R() < 0.6) { x.fillStyle = "#3a2c22"; x.fillRect(X + 2, top + 2, 2, 4); fx.push({ k: "smoke", x: X + 3, y: top + 1, light: true }); }
+      break;
+    }
+    case "puerto": {
+      const hw = 5, h = 7 + Math.floor(R() * 5);
+      top = prism(x, X, Y, hw, h, "#5d6b78", "#4a5560", "#37404a");
+      windows(x, X, Y, hw, h, st, R, "#ffc35c", "#262d35", 5, 0.25);
+      x.fillStyle = "#6f7f8d"; for (let dx = -hw; dx < hw; dx += 3) x.fillRect(X + dx, Y - h - Math.floor((hw - Math.abs(dx + 0.5)) / 2), 1, 1);
+      x.fillStyle = "#7a5a33"; x.fillRect(X + hw - 1, Y + 1, 3, 2); x.fillStyle = "#5e4425"; x.fillRect(X + hw - 1, Y + 1, 3, 1);
+      break;
+    }
+    case "fabrica": {
+      const hw = 5, h = 9 + Math.floor(R() * 6);
+      prism(x, X, Y, hw, h, "#4d4f55", "#5a3a2e", "#43291f");
+      windows(x, X, Y, hw, h, st, R, "#ffb44d", "#2a1a14", 4, 0.3);
+      for (let dx = -hw; dx < hw; dx++) { const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2), k = (dx + hw) % 4; if (k < 3) { x.fillStyle = k === 2 ? "#8fd0e0" : "#6b6f75"; x.fillRect(X + dx, Y - h - s - k, 1, k + 1); } }
+      const ch = 8 + Math.floor(R() * 7); x.fillStyle = "#6a3b2b"; x.fillRect(X - 3, Y - h - ch, 2, ch); x.fillStyle = "#3a2018"; x.fillRect(X - 3, Y - h - ch, 2, 1);
+      fx.push({ k: "smoke", x: X - 2, y: Y - h - ch - 1 });
+      top = Y - h - ch;
+      break;
+    }
+    case "laboratorio": {
+      const hw = 4 + Math.floor(R() * 2), h = 7 + Math.floor(R() * 6);
+      prism(x, X, Y, hw, h, "#b5c9d3", "#9fb3bf", "#7d919e");
+      windows(x, X, Y, hw, h, st, R, "#8fe6ff", "#3c5562", 4, 0.45);
+      top = roofDome(x, X, Y, hw, h, "#7fc7d8", "#4f97aa", "#d2f4ff");
+      x.fillStyle = "#9fb3bf"; x.fillRect(X, top - 6, 1, 6); fx.push({ k: "blink", x: X, y: top - 7, c: "#ff5a4e" });
+      top -= 7;
+      break;
+    }
+    case "catedral": {
+      const hw = 4, h = 15 + Math.floor(R() * 12);
+      prism(x, X, Y, hw, h, null, "#4b4560", "#38334a");
+      windows(x, X, Y, hw, h, st, R, "#ffc35c", "#231f33", 5, 0.25);
+      x.fillStyle = st === "b" ? "#ff5a4e" : "#e0a84a"; x.fillRect(X - 3, Y - h + 3, 2, 2); x.fillStyle = "#7a4a8a"; x.fillRect(X - 3, Y - h + 3, 1, 1);
+      top = roofPyr(x, X, Y, hw, h, 10 + Math.floor(R() * 6), "#2b2840", "#1f1d30");
+      x.fillStyle = "#5a5375"; x.fillRect(X, top - 3, 1, 3);
+      top -= 3;
+      break;
+    }
+    case "jardin": {
+      const hw = 5, h = 6 + Math.floor(R() * 3);
+      for (let dx = -hw; dx < hw; dx++) { const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2); x.fillStyle = dx < 0 ? "#3f7f86" : "#2f6469"; x.fillRect(X + dx, Y - h + s, 1, h + 1); if (dx % 3 === 0) { x.fillStyle = "#9ee6e8"; x.fillRect(X + dx, Y - h + s, 1, h + 1); } }
+      for (let dx = -hw + 1; dx < hw - 1; dx += 2) { x.fillStyle = R() < 0.5 ? "#4fa34a" : "#2f7a35"; x.fillRect(X + dx, Y + Math.floor((hw - Math.abs(dx + 0.5)) / 2) - 3, 1, 2); }
+      top = roofPyr(x, X, Y, hw, h, 5, "#9ee6e8", "#6fc0c6");
+      x.fillStyle = st === "b" ? "#ff5a4e" : st === "d" ? "#ffc35c" : "#8fe6ff"; x.fillRect(X, top - 1, 1, 1);
+      break;
+    }
+    default: { // ciudad
+      const hw = 4 + Math.floor(R() * 2), h = 10 + Math.floor(R() * 14);
+      top = prism(x, X, Y, hw, h, "#344a5f", "#22303f", "#18222e");
+      windows(x, X, Y, hw, h, st, R);
+      const sh = 4 + Math.floor(R() * 6);
+      x.fillStyle = "#2a3c4f"; x.fillRect(X - 1, top - sh, 2, sh); x.fillStyle = "#3f5870"; x.fillRect(X - 1, top - sh - 2, 1, 2);
+      top -= sh + 2;
+    }
+  }
+  if (st === "b") fx.push({ k: "blink", x: X, y: top - 2, c: "#ff5a4e", big: true });
+  return top;
+}
+
+// Monumento central de cada bioma: así se distinguen también las islas sin tareas.
+function landmark(x, tipo, X, Y, R, fx) {
+  switch (tipo) {
+    case "puerto": { // faro
+      for (let k = 0; k < 26; k += 4) { prism(x, X, Y - k, 3, Math.min(4, 26 - k), null, k % 8 ? "#d9d4c8" : "#b8463a", k % 8 ? "#aaa59a" : "#8a3329"); }
+      prism(x, X, Y - 26, 3, 4, "#3b4652", "#ffe9a0", "#e0c070"); x.fillStyle = "#2a323a"; x.fillRect(X - 3, Y - 33, 6, 2); x.fillRect(X - 1, Y - 35, 2, 2);
+      fx.push({ k: "lighthouse", x: X, y: Y - 29 });
+      break;
+    }
+    case "fabrica": { prism(x, X, Y, 3, 34, "#3a2018", "#6a3b2b", "#4e2a1e"); x.fillStyle = "#d8d0c0"; x.fillRect(X - 3, Y - 26, 6, 1); x.fillRect(X - 3, Y - 18, 6, 1); fx.push({ k: "smoke", x: X, y: Y - 36, big: true }); fx.push({ k: "blink", x: X, y: Y - 37, c: "#ff5a4e" }); break; }
+    case "laboratorio": {
+      x.fillStyle = "#7d919e"; x.fillRect(X, Y - 24, 1, 24); x.fillRect(X - 3, Y - 2, 7, 2);
+      for (let k = -6; k <= 6; k++) { const hh = Math.round(Math.sqrt(36 - k * k) * 0.5); x.fillStyle = k < 0 ? "#d2e6ee" : "#9fb3bf"; x.fillRect(X + k, Y - 24 - hh, 1, 1 + hh); }
+      x.fillStyle = "#8fe6ff"; x.fillRect(X, Y - 30, 1, 3); fx.push({ k: "blink", x: X, y: Y - 31, c: "#8fe6ff", big: true });
+      break;
+    }
+    case "catedral": {
+      prism(x, X, Y, 6, 14, null, "#4b4560", "#38334a");
+      x.fillStyle = "#e0a84a"; x.fillRect(X - 4, Y - 10, 3, 3); x.fillStyle = "#b04a5a"; x.fillRect(X - 3, Y - 9, 1, 1);
+      roofPyr(x, X, Y, 6, 14, 6, "#2b2840", "#1f1d30");
+      for (const sx of [-5, 4]) { prism(x, X + sx, Y + (sx < 0 ? -1 : 1), 2, 22, null, "#4b4560", "#38334a"); roofPyr(x, X + sx, Y + (sx < 0 ? -1 : 1), 2, 22, 9, "#2b2840", "#1f1d30"); }
+      break;
+    }
+    case "nieve": { // pico nevado
+      for (let dx = -12; dx < 12; dx++) { const hh = Math.round(22 * (1 - Math.abs(dx + 0.5) / 12)) + (dx % 3 === 0 ? 1 : 0); x.fillStyle = dx < 0 ? "#5f7184" : "#45566a"; x.fillRect(X + dx, Y - hh, 1, hh + 2); const sn = Math.max(0, hh - 13); x.fillStyle = dx < 0 ? "#f2f8fc" : "#cbd9e5"; x.fillRect(X + dx, Y - hh, 1, sn); }
+      break;
+    }
+    case "jardin": {
+      x.fillStyle = "#4a3422"; x.fillRect(X, Y - 10, 2, 10);
+      x.fillStyle = "#2f6a35"; x.fillRect(X - 6, Y - 20, 14, 8); x.fillRect(X - 4, Y - 23, 10, 3); x.fillStyle = "#4b8a45"; x.fillRect(X - 4, Y - 21, 5, 3);
+      x.fillStyle = "#ff7fb5"; x.fillRect(X - 3, Y - 18, 1, 1); x.fillRect(X + 4, Y - 15, 1, 1); x.fillStyle = "#ffd66b"; x.fillRect(X + 1, Y - 21, 1, 1);
+      x.fillStyle = "#7a8a99"; x.fillRect(X + 5, Y - 1, 6, 2); fx.push({ k: "blink", x: X + 8, y: Y - 2, c: "#8fe6ff" });
+      break;
+    }
+    case "bosque": { // torre vigía
+      x.fillStyle = "#4a3422"; for (const sx of [-3, 2]) x.fillRect(X + sx, Y - 16, 1, 16);
+      x.fillRect(X - 3, Y - 9, 6, 1);
+      prism(x, X, Y - 16, 4, 5, null, "#5a3d26", "#432c1b"); roofPyr(x, X, Y - 16, 5, 5, 4, "#2d4a33", "#203826");
+      x.fillStyle = "#ffcf7a"; x.fillRect(X - 2, Y - 19, 1, 2); fx.push({ k: "blink", x: X + 1, y: Y - 19, c: "#ffcf7a", slow: true });
+      break;
+    }
+    default: { // reloj gótico
+      const top = prism(x, X, Y, 4, 32, "#344a5f", "#22303f", "#18222e");
+      x.fillStyle = "#ffe9a0"; x.fillRect(X - 3, Y - 28, 2, 2); x.fillStyle = "#1c2836"; x.fillRect(X - 3, Y - 28, 1, 1);
+      roofPyr(x, X, Y - 32 + 0, 4, 0, 9, "#2a3c4f", "#1f2d3c"); x.fillStyle = "#3f5870"; x.fillRect(X, top - 14, 1, 5);
+      fx.push({ k: "blink", x: X, y: top - 15, c: "#ff5a4e" });
+    }
+  }
+}
+function decor(x, tipo, X, Y, R) {
+  const v = R();
+  switch (tipo) {
+    case "bosque": pine(x, X - 3, Y, R); if (v < 0.7) pine(x, X + 3, Y + 1, R); break;
+    case "nieve": pine(x, X - 2, Y, R, true); if (v < 0.4) { x.fillStyle = "#f2f8fc"; x.fillRect(X + 3, Y - 3, 3, 3); x.fillRect(X + 4, Y - 5, 1, 2); } break;
+    case "puerto": x.fillStyle = "#7a5a33"; x.fillRect(X - 2, Y - 3, 3, 3); x.fillStyle = "#5e4425"; x.fillRect(X - 2, Y - 3, 3, 1); if (v < 0.5) { x.fillStyle = "#3a4b5a"; x.fillRect(X + 2, Y - 2, 2, 2); } break;
+    case "fabrica": x.fillStyle = v < 0.5 ? "#7a3b2b" : "#2e5a6b"; x.fillRect(X - 3, Y - 3, 6, 3); x.fillStyle = "#1e1a17"; x.fillRect(X - 3, Y - 1, 6, 1); break;
+    case "laboratorio": x.fillStyle = "#24343e"; x.fillRect(X - 3, Y - 2, 6, 2); x.fillStyle = "#3f8fb0"; x.fillRect(X - 3, Y - 3, 6, 1); break;
+    case "catedral": x.fillStyle = "#6a6580"; x.fillRect(X - 2, Y - 3, 2, 3); x.fillRect(X + 2, Y - 2, 2, 2); if (v < 0.5) { x.fillStyle = "#2a2433"; x.fillRect(X + 4, Y - 7, 1, 7); x.fillRect(X + 3, Y - 6, 1, 1); x.fillRect(X + 5, Y - 5, 2, 1); } break;
+    case "jardin": bush(x, X - 2, Y, R); if (v < 0.7) bush(x, X + 3, Y + 1, R, "#2a5e30"); break;
+    default: x.fillStyle = "#2a3c4f"; x.fillRect(X, Y - 6, 1, 6); x.fillStyle = "#ffc35c"; x.fillRect(X, Y - 7, 1, 1); if (v < 0.4) { x.fillStyle = "#1a2532"; x.fillRect(X + 2, Y - 1, 3, 1); }
+  }
+}
+
+function islandRadius(isl) { return isl.tasks.length > 3 ? 3 : 2; }
+
+function buildIsland(isl) {
+  const tipo = tipoOf(isl), B = BIOMES[tipo];
+  const R = rng(hash(isl.id));
+  const r = islandRadius(isl);
+  const ox = 16 * r + 44, oy = 8 * r + 70;
+  const [c, x] = mk(ox * 2, oy + 8 * r + 26);
+  const tiles = [];
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) { const d = a * a + b * b; if (d <= r * r - 1 || (d <= r * r + 1 && R() < 0.55)) tiles.push([a, b]); }
+  tiles.sort((p, q) => p[0] + p[1] - (q[0] + q[1]) || p[0] - q[0]);
+  const centers = [];
+  for (const [a, b] of tiles) {
+    const sx = ox + (a - b) * 8, sy = oy + (a + b) * 4;
+    x.drawImage(tile(B.tiles[Math.floor(R() * 3)], B.l, B.r, B.hi), sx - 8, sy - 4);
+    centers.push([sx - ox, sy - oy]);
+  }
+  const fx = [], objs = [];
+  // Muelle para los puertos
+  if (tipo === "puerto") {
+    for (let k = 0; k < 4; k++) { const px = ox + 8 * r + 4 + k * 7, py = oy + 4 * r + 6 + k * 3.5; x.fillStyle = "#6b5232"; x.fillRect(px - 3, py, 7, 2); x.fillStyle = "#2a2016"; x.fillRect(px - 3, py + 2, 1, 3); x.fillRect(px + 3, py + 2, 1, 3); }
+    fx.push({ k: "boat", x: 8 * r + 34, y: 4 * r + 22 });
+  }
+  const inner = tiles.filter(([a, b]) => a * a + b * b <= (r - 1) * (r - 1) + 1).map(([a, b]) => [a, b]);
+  const hasCenter = isl.tasks.length < inner.length;
+  const slots = inner.filter(([a, b]) => !(hasCenter && a === 0 && b === 0));
+  const k = Math.min(isl.tasks.length, slots.length);
+  // Reparto estable: los huecos se barajan con la semilla de la isla.
+  const order = slots.map((s) => [R(), s]).sort((p, q) => p[0] - q[0]).map((p) => p[1]).slice(0, k);
+  const spots = [];
+  order.forEach(([a, b], j) => {
+    const t = isl.tasks[j];
+    const sx = ox + (a - b) * 8 + Math.round((R() - 0.5) * 3), sy = oy + (a + b) * 4 + 1;
+    objs.push({ y: sy, f: () => { const top = building(x, tipo, sx, sy, R, t.blocked ? "b" : t.doing ? "d" : "p", fx); spots.push({ key: t.key || `${isl.id}#${t.number}`, task: t, x: sx - ox, y: sy - oy, top: top - oy }); } });
+  });
+  if (hasCenter) objs.push({ y: oy, f: () => landmark(x, tipo, ox, oy + 1, R, fx) });
+  const used = new Set(order.map(([a, b]) => a + "," + b).concat(hasCenter ? ["0,0"] : []));
+  for (const [a, b] of tiles) if (!used.has(a + "," + b) && R() < 0.6) { const sx = ox + (a - b) * 8 + Math.round((R() - 0.5) * 6), sy = oy + (a + b) * 4 + 1; objs.push({ y: sy, f: () => decor(x, tipo, sx, sy, R) }); }
+  objs.sort((p, q) => p.y - q.y).forEach((o) => o.f());
+  for (const f of fx) { if (f.k !== "boat") { f.x -= ox; f.y -= oy; } f.seed = R() * 100; }
+  return { canvas: c, ox, oy, r, tipo, centers, spots, fx };
+}
+
+function buildTower() {
+  const r = 4, ox = 16 * r + 16, tiers = [[16, 46], [12, 34], [9, 26], [6, 18]];
+  const total = tiers.reduce((n, t) => n + t[1] + Math.floor(t[0] / 2), 0) + 40;
+  const oy = total + 8 * r + 10;
+  const [c, x] = mk(ox * 2, oy + 8 * r + 16);
+  const R = rng(7);
+  const tiles = [];
+  for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (a * a + b * b <= r * r + 1) tiles.push([a, b]);
+  tiles.sort((p, q) => p[0] + p[1] - (q[0] + q[1]) || p[0] - q[0]);
+  for (const [a, b] of tiles) { const ring = a * a + b * b; x.drawImage(tile(ring <= 4 ? "#33475b" : "#2b3b4c", "#1a2532", "#121b26", "#465d74"), ox + (a - b) * 8 - 8, oy + (a + b) * 4 - 4); }
+  let base = oy + 2;
+  for (const [hw, h] of tiers) {
+    for (let dx = -hw; dx < hw; dx++) {
+      const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2);
+      x.fillStyle = "#3a5068"; x.fillRect(ox + dx, base - h - s, 1, 2 * s + 1);
+      x.fillStyle = dx < 0 ? "#1f2d3c" : "#151f2b"; x.fillRect(ox + dx, base - h + s, 1, h + 1);
+      if (Math.abs(dx) < hw - 1 && (dx & 1) === 0) for (let wy = base - h + s + 3; wy < base + s - 2; wy += 3) { const v = R(); x.fillStyle = v < 0.22 ? "#ffc35c" : v < 0.32 ? "#8fe6ff" : "#0e1822"; x.fillRect(ox + dx, wy, 1, 2); }
+    }
+    // gárgolas
+    x.fillStyle = "#0e1620";
+    x.fillRect(ox - hw - 2, base - h + 1, 3, 2); x.fillRect(ox + hw - 1, base - h + 1, 3, 2);
+    x.fillRect(ox - hw - 3, base - h, 1, 1); x.fillRect(ox + hw + 2, base - h, 1, 1);
+    base = base - h - Math.floor(hw / 2) + 1;
+  }
+  // Proyector en la cumbre
+  x.fillStyle = "#2a3c4f"; x.fillRect(ox - 4, base - 7, 8, 7);
+  x.fillStyle = "#4b6580"; x.fillRect(ox - 5, base - 9, 10, 2);
+  x.fillStyle = "#fff3c4"; x.fillRect(ox - 3, base - 12, 6, 3);
+  x.fillStyle = "#3f5870"; x.fillRect(ox, base - 30, 1, 18);
+  return { canvas: c, ox, oy, lamp: [0, base - 11 - oy], tip: [0, base - 30 - oy] };
+}
+
+// Cielo y ciudad lejana (en pantalla, con paralaje vertical).
+function buildSky() {
+  const h = Math.round(Math.max(150, VH * 0.34)), w = VW, P = 2;
+  const [c, x] = mk(Math.ceil(w / P), Math.ceil(h / P));
+  const W = c.width, H = c.height;
+  const R = rng(99);
+  for (let s = 0; s < W * 0.35; s++) { x.fillStyle = R() < 0.3 ? "#8fb6d1" : "#3d5d78"; x.fillRect(Math.floor(R() * W), Math.floor(R() * H * 0.7), 1, 1); }
+  const mx = Math.round(W * 0.86), my = Math.round(H * 0.28), mr = Math.max(5, Math.round(H * 0.09));
+  for (let yy = -mr; yy <= mr; yy++) for (let xx = -mr; xx <= mr; xx++) if (xx * xx + yy * yy <= mr * mr) { x.fillStyle = (xx + 2) ** 2 + (yy - 1) ** 2 < mr * mr * 0.5 ? "#d9e9f2" : "#b8cfdd"; x.fillRect(mx + xx, my + yy, 1, 1); }
+  let px = 0;
+  while (px < W) {
+    const bw = 5 + Math.floor(R() * 12), bh = 5 + Math.floor(R() * H * 0.22) + (R() < 0.12 ? 14 : 0);
+    x.fillStyle = R() < 0.5 ? "#0a1828" : "#0c1d30"; x.fillRect(px, H - bh, bw, bh);
+    if (R() < 0.3) x.fillRect(px + (bw >> 1) - 1, H - bh - 5, 2, 5);
+    for (let wy = H - bh + 2; wy < H - 2; wy += 3) for (let wx = px + 1; wx < px + bw - 1; wx += 2) if (R() < 0.08) { x.fillStyle = R() < 0.7 ? "#a38242" : "#4f7f9c"; x.fillRect(wx, wy, 1, 1); }
+    px += bw + Math.floor(R() * 2);
+  }
+  return { canvas: c, w, h };
+}
+
+// ---------- Disposición: retícula isométrica alrededor de la torre ----------
+function layout() {
+  const n = state ? state.islands.length : 0;
+  const cand = [], ky = Math.max(0.7, Math.min(2.4, (1.5 * VW) / Math.max(1, VH)));
+  for (let j = -9; j <= 7; j++) for (let i = -9; i <= 9; i++) {
+    const x = i * 120 + (j & 1 ? 60 : 0), y = j * 62;
+    if (Math.abs(x) < 115 && y > -250 && y < 70) continue; // hueco de la torre
+    cand.push({ x, y, d: Math.hypot(x, y * ky) + (y < 0 ? 8 : 0) });
+  }
+  cand.sort((a, b) => a.d - b.d);
+  // Las islas con más actividad, más cerca de la torre.
+  const order = state.islands.map((isl, i) => [i, isl.tasks.length * 2 + isl.agents.length * 3 + isl.workers.length]).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  pos = new Array(n);
+  order.forEach(([i], k) => { pos[i] = { x: cand[k].x, y: cand[k].y }; });
+}
+
+function worldBounds() {
+  let x0 = -90, x1 = 90, y0 = towerGfx ? towerGfx.tip[1] - 6 : -200, y1 = 70;
+  pos.forEach((p, i) => { const g = gfx[i]; if (!g) return; const hw = 16 * g.r + 14; x0 = Math.min(x0, p.x - hw); x1 = Math.max(x1, p.x + hw); y0 = Math.min(y0, p.y - 8 * g.r - 50); y1 = Math.max(y1, p.y + 8 * g.r + 18); });
+  return { x0, x1, y0, y1 };
+}
+function hudBottom() {
+  const cr = $("crest");
+  if (cr.offsetParent && getComputedStyle(cr).display !== "none") return cr.offsetTop + cr.offsetHeight * 0.55;
+  return 70;
+}
+function computeFit() {
+  const b = worldBounds();
+  const top = hudBottom(), bottom = VH - 52;
+  const s = Math.max(0.45, Math.min(3, (VW - 20) / (b.x1 - b.x0), (bottom - top) / (b.y1 - b.y0)));
+  fit.s = s; fit.x = (b.x0 + b.x1) / 2; fit.y = (b.y0 + b.y1) / 2 - ((top + bottom) / 2 - VH / 2) / s;
+}
+function goOverview() {
+  view = "overview"; Object.assign(camT, fit); main.classList.remove("zoomed"); renderTags();
+}
+function focusIsland(id, openTab = true) {
+  const i = state.islands.findIndex((x) => x.id === id);
+  if (i < 0) return;
+  selected = id; store.set("torre.sel", id);
+  const g = gfx[i], p = pos[i];
+  view = "island";
+  camT.s = Math.min(9, Math.max(fit.s * 1.8, Math.min(VW * 0.9 / (32 * g.r + 56), (VH - 120) / (16 * g.r + 90))));
+  camT.x = p.x; camT.y = p.y - 22;
+  main.classList.add("zoomed");
+  $("backname").textContent = "· " + state.islands[i].name;
+  renderTags();
+  if (openTab) setTab("isla"); else renderView();
+}
+
+function resize() {
+  VW = main.clientWidth; VH = main.clientHeight;
+  cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false;
+  skyGfx = buildSky();
+  const R = rng(5);
+  shimmer = Array.from({ length: Math.round(VW * VH / 1800) }, () => ({ x: R(), y: R(), p: R() * 6.28, l: 3 + Math.floor(R() * 6) }));
+  drops = Array.from({ length: reduce ? 0 : Math.round(VW / 7) }, () => ({ x: R() * VW, y: R() * VH, v: 5 + R() * 4 }));
+  fogs = Array.from({ length: 5 }, () => ({ x: R() * VW, y: 0.35 + R() * 0.6, r: 90 + R() * 170, v: 0.08 + R() * 0.12 }));
+  if (state) layout();
+  computeFit();
+  if (view === "overview") { Object.assign(camT, fit); Object.assign(cam, fit); }
+  else if (view === "island" && selected) focusIsland(selected, false);
+}
+
+function rebuild() {
+  if (!state) return;
+  gfx = state.islands.map((isl) => {
+    const g = buildIsland(isl);
+    const R = rng(hash(isl.id) + 1);
+    const spotOf = (key) => g.spots.find((s) => s.key === key);
+    g.walkers = isl.workers.slice(0, 8).map((w) => {
+      const homes = (w.taskKeys || []).map(spotOf).filter(Boolean);
+      const c = homes[0] ? [homes[0].x + 5, homes[0].y + 3] : g.centers[Math.floor(R() * g.centers.length)];
+      return { w, homes, x: c[0], y: c[1], tx: c[0], ty: c[1], wait: 0, col: w.bot ? "#6fdcff" : WCOL[hash(w.login) % WCOL.length], ph: R() * 6 };
+    });
+    g.drones = isl.agents.slice(0, 8).map((a, j) => ({ a, link: (a.tasks || []).map(spotOf).find(Boolean) || null, ang: (j / Math.max(1, isl.agents.length)) * 6.28, rad: 16 * g.r + 6 + R() * 8, sp: 0.006 + R() * 0.006, off: (R() - 0.5) * 6, wx: 0, wy: 0 }));
+    return g;
+  });
+  layout();
+  computeFit();
+  if (view === "overview") Object.assign(camT, fit);
+  renderLabels();
+  if (view === "island" && selected && state.islands.some((i) => i.id === selected)) focusIsland(selected, false); else if (view === "island") goOverview();
+}
+
+// ---------- Dibujo ----------
+function drawIsland(i, t) {
+  const g = gfx[i], p = pos[i], isl = state.islands[i];
+  if (!g || !p) return;
+  const wob = Math.sin(t / 700 + i) * 1.5;
+  ctx.fillStyle = "rgba(111,220,255,0.10)";
+  for (let k = -g.r * 18 - 4; k <= g.r * 18 + 4; k += 3) ctx.fillRect(p.x + k, Math.round(p.y + g.r * 8 + 10 + wob - Math.abs(k) * 0.18), 2, 1);
+  ctx.drawImage(g.canvas, p.x - g.ox, p.y - g.oy);
+  if (isl.id === selected) {
+    ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.14 + 0.05 * Math.sin(t / 300);
+    ctx.drawImage(g.canvas, p.x - g.ox, p.y - g.oy);
+    ctx.globalAlpha = 1; ctx.globalCompositeOperation = "source-over";
+  }
+  // Efectos: humo, luces, faro, barca
+  for (const f of g.fx) {
+    const X = p.x + f.x, Y = p.y + f.y;
+    if (f.k === "smoke") {
+      for (let k = 0; k < (f.big ? 6 : 4); k++) {
+        const age = ((t / (f.big ? 45 : 60) + k * 25 + f.seed) % 100) / 100, sz = 1 + Math.floor(age * (f.big ? 4 : 3));
+        ctx.fillStyle = `rgba(${f.light ? "200,200,210" : "150,150,160"},${(0.5 * (1 - age)).toFixed(2)})`;
+        ctx.fillRect(Math.round(X + age * 8 + Math.sin(age * 6 + f.seed) * 1.5 - sz / 2), Math.round(Y - age * (f.big ? 26 : 16)), sz, sz);
+      }
+    } else if (f.k === "blink") {
+      if (Math.sin(t / (f.slow ? 900 : 260) + f.seed) > 0) { ctx.fillStyle = f.c; ctx.fillRect(X, Y, 1, 1); if (f.big) { ctx.globalAlpha = 0.3; ctx.fillRect(X - 1, Y - 1, 3, 3); ctx.globalAlpha = 1; } }
+    } else if (f.k === "lighthouse") {
+      const a = t / 900 + f.seed, dx = Math.cos(a);
+      ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = "rgba(255,233,160,0.22)";
+      ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(X + dx * 26, Y - 4); ctx.lineTo(X + dx * 26, Y + 4); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = "source-over"; ctx.fillStyle = "#fff3c4"; ctx.fillRect(X - 1, Y - 1, 2, 2);
+    } else if (f.k === "boat") {
+      const by = Math.round(p.y + f.y + Math.sin(t / 500 + f.seed) * 1), bx = p.x + f.x;
+      ctx.fillStyle = "#5a3d26"; ctx.fillRect(bx - 5, by, 10, 2); ctx.fillRect(bx - 4, by + 2, 8, 1);
+      ctx.fillStyle = "#c9d4dc"; ctx.fillRect(bx - 1, by - 3, 4, 3); ctx.fillStyle = "#ffc35c"; ctx.fillRect(bx, by - 2, 1, 1);
+    }
+  }
+  // Marcador de la tarea señalada desde el panel
+  if (hlKey) for (const s of g.spots) if (s.key === hlKey) {
+    const bob = Math.round(Math.sin(t / 200) * 2), X = p.x + s.x, Y = p.y + s.top - 6 + bob;
+    ctx.fillStyle = "#6fdcff"; ctx.fillRect(X - 2, Y - 3, 5, 1); ctx.fillRect(X - 1, Y - 2, 3, 1); ctx.fillRect(X, Y - 1, 1, 1);
+  }
+  // Trabajadores: caminan junto al edificio de su tarea y trabajan en él
+  for (const w of g.walkers) {
+    const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+    if (d < 0.4) {
+      if (w.wait-- <= 0) {
+        if (w.homes.length) { const h = w.homes[Math.floor(Math.random() * w.homes.length)]; w.tx = h.x + (Math.random() < 0.5 ? -6 : 6) + Math.random() * 2; w.ty = h.y + 2 + Math.random() * 2; }
+        else { const c = g.centers[Math.floor(Math.random() * g.centers.length)]; w.tx = c[0] + (Math.random() - 0.5) * 6; w.ty = c[1] + (Math.random() - 0.5) * 3; }
+        w.wait = 90 + Math.random() * 160;
+      }
+    } else if (!reduce) { w.x += (dx / d) * 0.13; w.y += (dy / d) * 0.13; }
+    const X = Math.round(p.x + w.x), Y = Math.round(p.y + w.y), moving = d >= 0.4, step = moving ? Math.floor(t / 160 + w.ph) % 2 : 0;
+    ctx.fillStyle = "rgba(0,0,0,0.45)"; ctx.fillRect(X - 1, Y, 3, 1);
+    ctx.fillStyle = "#20242e"; ctx.fillRect(X - 1 + step, Y - 2, 1, 2); ctx.fillRect(X + 1 - step, Y - 2, 1, 2);
+    ctx.fillStyle = w.col; ctx.fillRect(X - 1, Y - 5, 3, 3);
+    if (w.w.bot) { ctx.fillStyle = "#cfefff"; ctx.fillRect(X - 1, Y - 7, 3, 2); ctx.fillStyle = "#0b1a26"; ctx.fillRect(X, Y - 7, 1, 1); }
+    else { ctx.fillStyle = "#e6cfae"; ctx.fillRect(X, Y - 7, 1, 2); }
+    // trabajando: chispa de herramienta
+    if (!moving && w.homes.length && Math.floor(t / 220 + w.ph) % 3 === 0) { ctx.fillStyle = "#fff3c4"; ctx.fillRect(X + 2, Y - 5, 1, 1); ctx.fillStyle = "#ffc35c"; ctx.fillRect(X + 3, Y - 6, 1, 1); }
+    w.wx = X; w.wy = Y - 8;
+  }
+  // Agentes: drones sobre el edificio de su tarea (con haz de escaneo) o en órbita
+  for (const dr of g.drones) {
+    let X, Y;
+    if (dr.link) {
+      X = Math.round(p.x + dr.link.x + dr.off + Math.sin(t / 700 + dr.ang) * 2); Y = Math.round(p.y + dr.link.top - 10 + Math.sin(t / 380 + dr.ang) * 1.5);
+      const roof = p.y + dr.link.top + 2;
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = `rgba(111,220,255,${(0.16 + 0.08 * Math.sin(t / 120 + dr.ang)).toFixed(2)})`;
+      ctx.beginPath(); ctx.moveTo(X, Y + 2); ctx.lineTo(X - 4, roof); ctx.lineTo(X + 5, roof); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = "source-over";
+    } else {
+      if (!reduce) dr.ang += dr.sp;
+      X = Math.round(p.x + Math.cos(dr.ang) * dr.rad); Y = Math.round(p.y - 22 + Math.sin(dr.ang) * dr.rad * 0.4 + Math.sin(t / 400 + dr.ang) * 2);
+      ctx.fillStyle = "rgba(111,220,255,0.12)"; ctx.fillRect(X, Y + 3, 1, 10);
+    }
+    const col = dr.a.kind === "workflow" ? "#ffc35c" : dr.a.bot ? "#6fdcff" : "#e6f4ff";
+    ctx.fillStyle = "#0d1a26"; ctx.fillRect(X - 3, Y, 7, 2);
+    ctx.fillStyle = col; ctx.fillRect(X - 2, Y, 5, 1);
+    const rot = Math.floor(t / 70) % 2; ctx.fillStyle = "#9fb8c8"; ctx.fillRect(X - 4, Y - 1, rot ? 3 : 1, 1); ctx.fillRect(X + 3 - (rot ? 2 : 0), Y - 1, rot ? 3 : 1, 1);
+    if (Math.floor(t / 500 + dr.ang) % 2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(X, Y + 1, 1, 1); }
+    dr.wx = X; dr.wy = Y - 2;
+  }
+}
+
+function drawTower(t) {
+  const g = towerGfx; if (!g) return;
+  ctx.drawImage(g.canvas, -g.ox, -g.oy);
+  if (Math.floor(t / 700) % 2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(g.tip[0], g.tip[1] - 1, 1, 2); }
+  // Foco secundario hacia la isla seleccionada
+  const idx = state ? state.islands.findIndex((i) => i.id === selected) : -1;
+  if (idx >= 0 && pos[idx] && view !== "island") {
+    const lx = g.lamp[0], ly = g.lamp[1], p = pos[idx], a = Math.atan2(p.y - 20 - ly, p.x - lx), L = Math.hypot(p.x - lx, p.y - 20 - ly);
+    const grad = ctx.createLinearGradient(lx, ly, p.x, p.y - 20);
+    grad.addColorStop(0, "rgba(200,240,255,0.30)"); grad.addColorStop(1, "rgba(200,240,255,0.02)");
+    ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = grad; ctx.beginPath(); ctx.moveTo(lx, ly);
+    ctx.lineTo(lx + Math.cos(a - 0.05) * L, ly + Math.sin(a - 0.05) * L); ctx.lineTo(lx + Math.cos(a + 0.05) * L, ly + Math.sin(a + 0.05) * L); ctx.closePath(); ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+  }
+}
+
+// Haz principal: de la cumbre de la torre a la señal del cielo (en pantalla).
+function drawSignalBeam(t) {
+  if (!towerGfx) return;
+  const k = Math.max(0, Math.min(1, 1.6 - (cam.s / fit.s - 1) * 1.6));
+  const cr = $("crest");
+  if (k <= 0.01 || getComputedStyle(cr).display === "none") return;
+  const [lx, ly] = w2s(towerGfx.lamp[0], towerGfx.lamp[1]);
+  const svg = cr.querySelector("svg"), rc = svg.getBoundingClientRect(), rm = main.getBoundingClientRect();
+  const cx = rc.left - rm.left + rc.width / 2, cy = rc.top - rm.top + rc.height * 0.5, hw = rc.width * 0.36;
+  if (ly <= cy + 10) return;
+  const flick = 0.85 + 0.15 * Math.sin(t / 900);
+  const grad = ctx.createLinearGradient(lx, ly, cx, cy);
+  grad.addColorStop(0, `rgba(255,243,196,${(0.5 * k * flick).toFixed(3)})`); grad.addColorStop(0.7, `rgba(255,233,160,${(0.12 * k).toFixed(3)})`); grad.addColorStop(1, `rgba(255,233,160,${(0.05 * k).toFixed(3)})`);
+  ctx.globalCompositeOperation = "lighter"; ctx.fillStyle = grad;
+  ctx.beginPath(); ctx.moveTo(lx - 2, ly); ctx.lineTo(cx - hw, cy + rc.height * 0.12); ctx.lineTo(cx + hw, cy - rc.height * 0.12); ctx.lineTo(lx + 2, ly); ctx.closePath(); ctx.fill();
+  ctx.globalCompositeOperation = "source-over";
+}
+
+function frame(t) {
+  if (!skyGfx) return requestAnimationFrame(frame);
+  // Cámara suave
+  const ease = reduce ? 1 : 0.12;
+  cam.x += (camT.x - cam.x) * ease; cam.y += (camT.y - cam.y) * ease; cam.s = Math.exp(Math.log(cam.s) + (Math.log(camT.s) - Math.log(cam.s)) * ease);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Cielo, horizonte y mar
+  const b = worldBounds();
+  const hz = Math.round(w2s(0, b.y0 + 34)[1]);
+  const sky = ctx.createLinearGradient(0, hz - skyGfx.h, 0, hz);
+  sky.addColorStop(0, "#050c16"); sky.addColorStop(1, "#12304a");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, Math.max(0, hz));
+  if (hz > 0) ctx.drawImage(skyGfx.canvas, 0, hz - skyGfx.h, skyGfx.w, skyGfx.h);
+  const sea = ctx.createLinearGradient(0, Math.max(0, hz), 0, VH);
+  sea.addColorStop(0, "#0b2236"); sea.addColorStop(1, "#050d17");
+  ctx.fillStyle = sea; ctx.fillRect(0, Math.max(0, hz), VW, VH - Math.max(0, hz));
+  ctx.fillStyle = "#1b3a55"; ctx.fillRect(0, hz, VW, 1);
+  for (const s of shimmer) { const y = Math.max(hz, 0) + 3 + s.y * (VH - Math.max(hz, 0)); const v = Math.sin(t / 900 + s.p); if (v > 0.78) { ctx.fillStyle = v > 0.94 ? "#3f7ea6" : "#1d4b6b"; ctx.fillRect(Math.round(s.x * VW), Math.round(y), s.l, 1); } }
+  for (const f of fogs) {
+    if (!reduce) f.x = (f.x + f.v) % (VW + f.r * 2);
+    const fy = f.y * VH, g = ctx.createRadialGradient(f.x - f.r, fy, 0, f.x - f.r, fy, f.r);
+    g.addColorStop(0, "rgba(120,170,210,0.06)"); g.addColorStop(1, "rgba(120,170,210,0)");
+    ctx.fillStyle = g; ctx.fillRect(f.x - f.r * 2, fy - f.r, f.r * 2, f.r * 2);
+  }
+  drawSignalBeam(t);
+  // Mundo
+  const S = cam.s;
+  ctx.setTransform(S, 0, 0, S, Math.round(VW / 2 - cam.x * S), Math.round(VH / 2 - cam.y * S));
+  ctx.imageSmoothingEnabled = false;
+  if (state) {
+    pos.forEach((p, i) => {
+      const active = state.islands[i].agents.length > 0, L = Math.hypot(p.x, p.y);
+      ctx.fillStyle = active ? "rgba(111,220,255,0.30)" : "rgba(111,220,255,0.10)";
+      for (let s = 40; s < L - 30; s += 5) ctx.fillRect(Math.round((p.x * s) / L), Math.round((p.y * s) / L), 1, 1);
+      if (active && !reduce) { const s = 40 + ((t / 22 + i * 37) % Math.max(1, L - 70)); ctx.fillStyle = "#bff2ff"; ctx.fillRect(Math.round((p.x * s) / L), Math.round((p.y * s) / L), 2, 1); }
+    });
+    const order = pos.map((p, i) => i).sort((a, b) => pos[a].y - pos[b].y);
+    for (const i of order) if (pos[i].y <= 0) drawIsland(i, t);
+    drawTower(t);
+    for (const i of order) if (pos[i].y > 0) drawIsland(i, t);
+    flares = flares.filter((f) => (f.life -= 1) > 0);
+    for (const f of flares) { f.x += f.vx; f.y += f.vy; f.vy += 0.03; ctx.fillStyle = f.life > 30 ? "#e9fbff" : "#6fdcff"; ctx.fillRect(Math.round(f.x), Math.round(f.y), 1, 1); }
+  } else drawTower(t);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  // Lluvia y relámpagos (pantalla)
+  ctx.fillStyle = "rgba(150,200,240,0.22)";
+  for (const d of drops) { d.y += d.v; d.x -= d.v * 0.25; if (d.y > VH) { d.y = -8; d.x = Math.random() * (VW + 80); } ctx.fillRect(Math.round(d.x), Math.round(d.y), 1, 6); }
+  if (!reduce && t > nextFlash) { flash = 10; nextFlash = t + 20000 + Math.random() * 30000; }
+  if (flash > 0) { ctx.fillStyle = `rgba(200,230,255,${flash % 4 < 2 ? 0.12 : 0.05})`; ctx.fillRect(0, 0, VW, VH); flash--; }
+  positionLabels(); positionTags();
+  requestAnimationFrame(frame);
+}
+
+// ---------- Etiquetas de islas y de tareas ----------
+function renderLabels() {
+  $("labels").innerHTML = state.islands.map((i, k) => {
+    const b = i.tasks.filter((t) => t.blocked).length;
+    const name = i.name.length > 20 ? i.name.slice(0, 19) + "…" : i.name;
+    const info = i.tasks.length || i.agents.length ? `${i.tasks.length} tareas${i.agents.length ? ` · ${i.agents.length} ag.` : ""}${b ? ` · <span class="x">${b} bloq.</span>` : ""}` : BIOMES[tipoOf(i)].label;
+    return `<div class="lbl" id="lb${k}">${esc(name)}<small>${info}</small></div>`;
+  }).join("");
+}
+function positionLabels() {
+  if (!state) return;
+  const zoomedIn = view === "island";
+  pos.forEach((p, k) => {
+    const el = $("lb" + k), g = gfx[k]; if (!el || !g) return;
+    const [x, y] = w2s(p.x, p.y + 8 * g.r + 12);
+    el.style.left = x + "px"; el.style.top = y + "px";
+    const me = state.islands[k].id === selected;
+    el.classList.toggle("sel", me);
+    const isl = state.islands[k], quiet = !isl.tasks.length && !isl.agents.length;
+    el.style.opacity = zoomedIn ? (me ? 0 : 0.35) : me ? 1 : cam.s < 0.75 && quiet ? 0 : cam.s < 0.75 ? 0.85 : 1;
+    el.querySelector("small").style.display = cam.s < 0.75 && !me ? "none" : "";
+  });
+}
+let tagEls = [];
+function renderTags() {
+  const box = $("tags"); tagEls = [];
+  if (view !== "island" || !state) { box.innerHTML = ""; return; }
+  const i = state.islands.findIndex((x) => x.id === selected), g = gfx[i];
+  if (!g) { box.innerHTML = ""; return; }
+  // Cada edificio lleva su tarea y quién trabaja en ella (agentes y personas).
+  box.innerHTML = g.spots.map((s) => {
+    const t = s.task;
+    const ag = g.drones.filter((d) => d.link === s).map((d) => `<b>🤖 ${d.a.kind === "pr" ? "PR #" + d.a.number + " " : ""}${esc(d.a.by || "")}</b>`);
+    const wk = g.walkers.filter((w) => w.homes.includes(s)).map((w) => `<i>${w.w.bot ? "🤖" : "👷"} ${esc(w.w.login)}</i>`);
+    const due = t.due ? `<u class="${daysTo(t.due) < 0 ? "late" : ""}">📅 ${esc(fdate(t.due))}</u>` : "";
+    const meta = [due, ...ag, ...wk].join(" ");
+    return `<span class="tagline"></span><a class="tag ${t.blocked ? "b" : t.doing ? "d" : ""}" href="${esc(t.url)}" target="_blank" rel="noopener" title="${esc(t.title)}">#${t.number} ${esc(t.title)}${meta ? `<small>${meta}</small>` : ""}</a>`;
+  }).join("");
+  const kids = [...box.children];
+  g.spots.forEach((s, k) => {
+    const el = kids[k * 2 + 1], line = kids[k * 2];
+    tagEls.push({ ref: s, el, line, w: el.offsetWidth, h: el.offsetHeight });
+    el.addEventListener("mouseenter", () => { hlKey = s.key; }); el.addEventListener("mouseleave", () => { hlKey = null; });
+  });
+}
+function positionTags() {
+  if (!tagEls.length) return;
+  const i = state.islands.findIndex((x) => x.id === selected), p = pos[i]; if (!p) return;
+  const show = cam.s > 2.4 ? 1 : 0;
+  // Coloca las etiquetas sin que se pisen: de delante hacia atrás, subiendo si chocan.
+  const items = tagEls.map((te) => { const [x, y] = w2s(p.x + te.ref.x, p.y + te.ref.top - 2); return { te, ax: x, ay: y }; }).sort((a, b) => b.ay - a.ay);
+  const placed = [];
+  for (const it of items) {
+    const { w, h } = it.te; let x = Math.round(it.ax - w / 2), y = Math.round(it.ay - h - 6);
+    x = Math.max(4, Math.min(VW - w - 4, x));
+    for (let n = 0; n < 30; n++) { const hit = placed.find((r) => x < r.x + r.w + 4 && x + w + 4 > r.x && y < r.y + r.h + 3 && y + h + 3 > r.y); if (!hit) break; y = hit.y - h - 3; }
+    placed.push({ x, y, w, h });
+    it.te.el.style.transform = `translate(${x}px,${y}px)`; it.te.el.style.opacity = show; it.te.el.classList.toggle("hl", it.te.ref.key === hlKey);
+    const len = Math.max(0, it.ay - (y + h));
+    it.te.line.style.transform = `translate(${Math.round(it.ax)}px,${y + h}px)`; it.te.line.style.height = len + "px"; it.te.line.style.opacity = show && len > 8 ? 1 : 0;
+  }
+}
+
+// ---------- Interacción con el mapa ----------
+function pick(sx, sy) {
+  const [x, y] = s2w(sx, sy);
+  let best = -1, bd = 1e9;
+  pos.forEach((p, i) => { const g = gfx[i]; const d = Math.hypot((p.x - x) / (16 * g.r + 10), (p.y - 10 - y) / (8 * g.r + 26)); if (d < bd) { bd = d; best = i; } });
+  return bd < 1 ? best : -1;
+}
+let drag = null;
+cv.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, cx: cam.x, cy: cam.y, moved: false, id: e.pointerId }; cv.setPointerCapture(e.pointerId); });
+cv.addEventListener("pointermove", (e) => {
+  if (!drag) { const r = cv.getBoundingClientRect(); cv.style.cursor = state && pick(e.clientX - r.left, e.clientY - r.top) >= 0 ? "pointer" : ""; return; }
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if (!drag.moved && Math.hypot(dx, dy) > 5) { drag.moved = true; cv.classList.add("drag"); if (view === "overview") view = "free"; }
+  if (drag.moved) { cam.x = camT.x = drag.cx - dx / cam.s; cam.y = camT.y = drag.cy - dy / cam.s; }
+});
+cv.addEventListener("pointerup", (e) => {
+  const d = drag; drag = null; cv.classList.remove("drag");
+  if (!d || d.moved || !state) return;
+  const r = cv.getBoundingClientRect(), i = pick(e.clientX - r.left, e.clientY - r.top);
+  if (i >= 0) focusIsland(state.islands[i].id);
+  else if (view !== "overview") goOverview();
+});
+cv.addEventListener("pointercancel", () => { drag = null; cv.classList.remove("drag"); });
+function zoomAt(sx, sy, f) {
+  const [wx, wy] = s2w(sx, sy);
+  const ns = Math.max(fit.s * 0.7, Math.min(10, camT.s * f));
+  camT.s = ns; camT.x = wx - (sx - VW / 2) / ns; camT.y = wy - (sy - VH / 2) / ns;
+  if (view === "island" && ns < fit.s * 1.3) { goOverview(); return; }
+  if (view === "overview") view = "free";
+}
+cv.addEventListener("wheel", (e) => { e.preventDefault(); const r = cv.getBoundingClientRect(); zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+$("zin").addEventListener("click", () => zoomAt(VW / 2, VH / 2, 1.4));
+$("zout").addEventListener("click", () => zoomAt(VW / 2, VH / 2, 1 / 1.4));
+$("zhome").addEventListener("click", goOverview);
+$("back").addEventListener("click", goOverview);
+addEventListener("keydown", (e) => { if (e.key === "Escape" && view !== "overview") goOverview(); });
+
+// ================= Panel lateral =================
+const TABS = ["tareas", "calendario", "isla", "registro"];
+function setTab(t) { tab = t; for (const id of TABS) $("t-" + id).setAttribute("aria-selected", String(id === t)); renderView(); }
+for (const id of TABS) $("t-" + id).addEventListener("click", () => setTab(id));
+
+const taskRow = (t, extra = "") => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><small>${extra}#${t.number}${t.assignees?.length ? " · " + esc(t.assignees.join(", ")) : ""}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small>${dueChip(t.due)}</div></div>`;
+
+function bindHover(v) {
+  v.querySelectorAll("[data-hk]").forEach((el) => { el.addEventListener("mouseenter", () => { hlKey = el.dataset.hk || null; }); el.addEventListener("mouseleave", () => { hlKey = null; }); });
+  v.querySelectorAll("[data-isl]").forEach((b) => b.addEventListener("click", () => focusIsland(b.dataset.isl)));
+}
+
+function renderCalendar(v) {
+  const items = state.islands.flatMap((i) => i.tasks.filter((t) => t.due).map((t) => ({ ...t, isl: i })));
+  const byDay = new Map();
+  for (const t of items) { if (!byDay.has(t.due)) byDay.set(t.due, []); byDay.get(t.due).push(t); }
+  const y = calMonth.getFullYear(), m = calMonth.getMonth(), today = todayStr();
+  const start = new Date(y, m, 1); start.setDate(1 - ((start.getDay() + 6) % 7));
+  let cells = "";
+  for (let k = 0; k < 42; k++) {
+    const d = new Date(start); d.setDate(start.getDate() + k);
+    const ds = ymd(d), list = byDay.get(ds) || [], late = list.length && ds < today;
+    const dots = list.slice(0, 4).map((t) => `<i style="background:${t.blocked ? "var(--red)" : islColor(t.isl.id)}"></i>`).join("");
+    cells += `<button type="button" data-day="${ds}" class="${d.getMonth() !== m ? "out" : ""} ${ds === today ? "today" : ""} ${ds === calDay ? "sel" : ""} ${late ? "late" : ""}" aria-label="${fdate(ds, { weekday: "long", day: "numeric", month: "long" })}${list.length ? `, ${list.length} tareas` : ""}">${d.getDate()}<span class="dots">${dots}</span>${list.length > 4 ? `<span class="more">+${list.length - 4}</span>` : ""}</button>`;
+  }
+  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><a href="${esc(t.url)}" target="_blank" rel="noopener">${esc(t.title)}</a><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button> · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div></div>`;
+  let list;
+  if (calDay) {
+    const l = byDay.get(calDay) || [];
+    list = `<div class="day-h">${esc(fdate(calDay, { weekday: "long", day: "numeric", month: "long" }))}</div>${l.map(row).join("") || `<p class="empty">Nada vence este día.</p>`}`;
+  } else {
+    const upcoming = [...byDay.keys()].filter((d) => daysTo(d) <= 21).sort();
+    const label = (d) => { const n = daysTo(d); return n < 0 ? `Vencida · ${fdate(d, { weekday: "short", day: "numeric", month: "short" })}` : n === 0 ? "Hoy" : n === 1 ? "Mañana" : fdate(d, { weekday: "long", day: "numeric", month: "short" }); };
+    list = `<div class="day-h" style="color:var(--ink)">Próximas 3 semanas</div>` + (upcoming.map((d) => `<div class="day-h ${daysTo(d) < 0 ? "late" : ""}">${esc(label(d))}</div>${byDay.get(d).map(row).join("")}`).join("") || `<p class="empty">Ninguna fecha límite en las próximas 3 semanas.</p>`);
+  }
+  v.innerHTML = `<div class="cal-h"><button type="button" id="cprev" aria-label="Mes anterior">‹</button><h2>${calMonth.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}</h2><button type="button" id="cnext" aria-label="Mes siguiente">›</button><button type="button" id="ctoday" style="padding:0 10px">Hoy</button></div>
+    <div class="cal">${["L", "M", "X", "J", "V", "S", "D"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells}</div>
+    ${list}
+    <div class="help"><b>Cómo poner una fecha límite</b><br>En la issue de GitHub escribe <code>Fecha límite: 2026-12-31</code>, asígnale un <i>milestone</i> con fecha, o crea la tarea desde Telegram con <code>/nueva isla título @2026-12-31</code>. Cada mañana el bot te avisa de lo que vence.</div>`;
+  $("cprev").onclick = () => { calMonth = new Date(y, m - 1, 1); renderView(); };
+  $("cnext").onclick = () => { calMonth = new Date(y, m + 1, 1); renderView(); };
+  $("ctoday").onclick = () => { const d = new Date(); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calDay = null; renderView(); };
+  v.querySelectorAll("[data-day]").forEach((b) => b.addEventListener("click", () => { calDay = calDay === b.dataset.day ? null : b.dataset.day; renderView(); }));
+  bindHover(v);
+}
+
+function renderView() {
+  const v = $("view");
+  if (!state) { v.innerHTML = `<p class="empty">Cargando la bahía…</p>`; return; }
+  if (tab === "tareas") {
+    const groups = state.islands.map((i) => ({ i, list: i.tasks.filter((t) => (filter === "todas" || (filter === "bloq" ? t.blocked : filter === "fecha" ? t.due : t.doing && !t.blocked)) && (!query || t.title.toLowerCase().includes(query))) })).filter((g) => g.list.length);
+    if (filter === "fecha") groups.forEach((g) => g.list.sort((a, b) => a.due.localeCompare(b.due)));
+    v.innerHTML = `<input id="q" type="search" placeholder="Buscar tarea" value="${esc(query)}" aria-label="Buscar tarea">
+      <div class="tools">${[["todas", "Todas"], ["bloq", "Bloqueadas"], ["curso", "En curso"], ["fecha", "Con fecha"]].map(([k, l]) => `<button class="chip" data-f="${k}" aria-pressed="${filter === k}">${l}</button>`).join("")}</div>
+      ${groups.map(({ i, list }) => `<button class="grp" data-isl="${esc(i.id)}"><i class="sw" style="background:${islColor(i.id)}"></i><span>${esc(i.name)}</span> <small>${list.length}</small></button>${list.map((t) => taskRow(t)).join("")}`).join("") || `<p class="empty">Nada pendiente con este filtro.</p>`}`;
+    const q = $("q");
+    q.addEventListener("input", () => { query = q.value.toLowerCase(); const p = q.selectionStart; renderView(); const n = $("q"); n.focus(); n.setSelectionRange(p, p); });
+    v.querySelectorAll("[data-f]").forEach((b) => b.addEventListener("click", () => { filter = b.dataset.f; renderView(); }));
+    bindHover(v);
+  } else if (tab === "calendario") {
+    renderCalendar(v);
+  } else if (tab === "isla") {
+    const i = state.islands.find((x) => x.id === selected);
+    if (!i) { v.innerHTML = `<p class="empty">Pulsa una isla del mapa para verla de cerca.</p>${state.islands.map((x) => `<button class="grp" data-isl="${esc(x.id)}"><i class="sw" style="background:${islColor(x.id)}"></i><span>${esc(x.name)}</span> <small>${BIOMES[tipoOf(x)].label} · ${x.tasks.length} tareas</small></button>`).join("")}`; bindHover(v); return; }
+    const linkOf = (t) => i.agents.filter((a) => (a.tasks || []).includes(t.key));
+    v.innerHTML = `<div class="isl"><h2>${esc(i.name)}</h2><p>${BIOMES[tipoOf(i)].label} · ${i.repos?.length ? i.repos.map((r) => `<a href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${esc(r.split("/")[1])}</a>`).join(", ") : "sin repositorio"}</p>
+      <div class="tools"><button class="btn ghost" id="zoomme" type="button">${view === "island" ? "Ver toda la bahía" : "Ver de cerca en el mapa"}</button></div>
+      <div class="stats"><div><b>${i.tasks.length}</b><span>pendientes</span></div><div><b style="color:var(--red)">${i.tasks.filter((t) => t.blocked).length}</b><span>bloqueos</span></div><div><b style="color:var(--cyan)">${i.agents.length}</b><span>agentes</span></div><div><b style="color:var(--green)">${i.done.length}</b><span>hechas 7d</span></div></div>
+      <h3>Agentes</h3>${i.agents.map((a) => { const t = (a.tasks || []).map((k) => i.tasks.find((x) => x.key === k)).find(Boolean); return `<div class="who" data-hk="${esc(t ? t.key : "")}"><i style="background:${a.kind === "workflow" ? "#ffc35c" : a.bot ? "#6fdcff" : "#e6f4ff"}"></i><div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${a.kind === "workflow" ? "Workflow en marcha" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}${t ? ` · trabaja en #${t.number} ${esc(t.title)}` : ""}</small></div></div>`; }).join("") || `<p class="empty">Ningún agente activo. Una PR que diga «Closes #12» aparece como dron sobre la tarea 12.</p>`}
+      <h3>Trabajadores</h3>${i.workers.map((w) => `<div class="who" data-hk="${esc(w.taskKeys?.[0] || "")}"><i style="background:${w.bot ? "#6fdcff" : WCOL[hash(w.login) % WCOL.length]}"></i><div>${w.bot ? "🤖 " : ""}${esc(w.login)}<small>${esc(w.doing.join(" · ") || w.tasks + " tareas")}</small></div></div>`).join("") || `<p class="empty">Nadie asignado. Asigna issues en GitHub para verlos trabajar en la isla.</p>`}
+      <h3>Pendientes</h3>${i.tasks.map((t) => taskRow(t, linkOf(t).length ? "🤖 " : "")).join("") || `<p class="empty">Sin tareas.</p>`}
+      <h3>Terminadas esta semana</h3>${i.done.map((d) => `<div class="task"><span class="dot ok"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${d.type === "pr" ? "PR " : "#"}${d.number} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada aún.</p>`}</div>`;
+    $("zoomme").addEventListener("click", () => (view === "island" ? goOverview() : focusIsland(i.id, false)));
+    bindHover(v);
+  } else {
+    const all = state.islands.flatMap((i) => i.done.map((d) => ({ ...d, isl: i.name }))).sort((a, b) => b.closedAt.localeCompare(a.closedAt));
+    v.innerHTML = all.map((d) => `<div class="task"><span class="dot ok"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${esc(d.isl)} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada terminado en los últimos 7 días.</p>`;
+  }
+}
+
+// ================= HUD =================
+function renderHud() {
+  const T = state.totals || totalsOf(state);
+  $("num").textContent = T.open;
+  $("goal").textContent = `Objetivo semanal: ${T.done7d} de ${state.weeklyGoal} hechas`;
+  $("goalbar").style.width = Math.min(100, (T.done7d / Math.max(1, state.weeklyGoal)) * 100) + "%";
+  const dueSoon = state.islands.reduce((n, i) => n + i.tasks.filter((t) => t.due && daysTo(t.due) <= 2).length, 0);
+  $("d-blk").textContent = T.blocked; $("d-due").textContent = dueSoon; $("d-ag").textContent = T.agents; $("d-wk").textContent = T.workers; $("d-dn").textContent = T.done7d;
+  const days = Array(7).fill(0);
+  for (const i of state.islands) for (const d of i.done) { const k = 6 - Math.floor((Date.now() - new Date(d.closedAt)) / 864e5); if (k >= 0 && k < 7) days[k]++; }
+  const max = Math.max(1, ...days);
+  $("wave").innerHTML = `<polyline points="${days.map((n, k) => `${(k * 100) / 6},${20 - (n / max) * 17}`).join(" ")}" fill="none" stroke="#6fdcff" stroke-width="1.6"/>`;
+  $("sub").textContent = `${state.islands.length} islas · ${T.open} tareas · ${T.agents} agentes`;
+  const link = $("link");
+  link.className = mode === "demo" ? "demo" : mode === "err" ? "err" : "";
+  link.textContent = mode === "demo" ? "● Modo demostración" : mode === "err" ? "● Sin enlace" : "● Enlace en vivo";
+  $("tg").innerHTML = state.bot ? `📡 Bot: <a href="https://t.me/${esc(state.bot)}" target="_blank" rel="noopener"><b>@${esc(state.bot)}</b></a> · avisos, /calendario y chat` : `📡 Bot de Telegram: ${mode === "demo" ? "se activa al desplegar" : "configura TELEGRAM_BOT_USERNAME"}`;
+}
+function tick() {
+  const d = new Date();
+  $("clk").textContent = d.toLocaleTimeString("es-ES", { hour12: false });
+  $("date").textContent = "Hora estándar de Gotham · " + d.toLocaleDateString("es-ES", { weekday: "short", day: "numeric", month: "short" });
+}
+setInterval(tick, 1000); tick();
+
+function toast(text, blocked) { const el = document.createElement("div"); if (blocked) el.className = "b"; el.textContent = text; $("toast").prepend(el); setTimeout(() => el.remove(), 7000); }
+function flare(i) { const p = pos[i]; if (!p || reduce) return; for (let k = 0; k < 40; k++) flares.push({ x: p.x, y: p.y - 30, vx: (Math.random() - 0.5) * 1.4, vy: -Math.random() * 1.6 - 0.4, life: 50 + Math.random() * 30 }); }
+function diff(a, b) {
+  if (!a) return;
+  const seen = new Set(a.islands.flatMap((i) => i.done.map((d) => (d.repo || i.id) + d.number)));
+  const wasBlocked = new Set(a.islands.flatMap((i) => i.tasks.filter((t) => t.blocked).map((t) => t.key || i.id + t.number)));
+  b.islands.forEach((i, k) => {
+    for (const d of i.done) if (!seen.has((d.repo || i.id) + d.number)) { toast(`✅ ${i.name}: ${d.title}`); flare(k); }
+    for (const t of i.tasks) if (t.blocked && !wasBlocked.has(t.key || i.id + t.number)) toast(`🚧 ${i.name}: ${t.title}`, true);
+  });
+}
+
+// ================= Datos =================
+async function load() {
+  let next;
+  try {
+    const res = await fetch("/api/state", { headers: { "x-dashboard-key": store.get("torre.key") || "" }, cache: "no-store" });
+    if (res.status === 401) { $("modal").classList.add("on"); $("kin").focus(); return; }
+    const ct = res.headers.get("content-type") || "";
+    if (!res.ok || !ct.includes("json")) throw new Error("sin servidor");
+    next = await res.json();
+    if (next.error) throw new Error(next.error);
+    mode = "live";
+    $("note").hidden = !(next.errors && next.errors.length);
+    if (next.errors && next.errors.length) $("note").textContent = `No pude leer: ${next.errors.map((e) => e.repo).join(", ")}`;
+  } catch (e) {
+    if (state && mode === "live") { mode = "err"; renderHud(); return; }
+    next = demoState(); mode = "demo";
+    $("note").hidden = false; $("note").textContent = "Datos de ejemplo: despliega en Vercel para ver tus proyectos reales.";
+  }
+  next.totals = next.totals || totalsOf(next);
+  for (const i of next.islands) for (const t of i.tasks) t.key = t.key || `${i.id}#${t.number}`;
+  prev = state; state = next;
+  if (selected && !state.islands.some((i) => i.id === selected)) selected = null;
+  rebuild(); renderHud(); renderView();
+  diff(prev, state);
+}
+$("kf").addEventListener("submit", (e) => { e.preventDefault(); store.set("torre.key", $("kin").value); $("modal").classList.remove("on"); load(); });
+
+towerGfx = buildTower();
+new ResizeObserver(() => resize()).observe(main);
+resize(); renderView(); load();
+setInterval(() => { if (mode !== "demo" && !document.hidden) load(); }, 45000);
+requestAnimationFrame(frame);
+}
