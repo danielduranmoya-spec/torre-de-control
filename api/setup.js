@@ -26,7 +26,11 @@ export async function GET(request) {
         ["bloqueos", "Lo que está atascado"],
         ["hechas", "Lo terminado en 7 días"],
         ["calendario", "Fechas límite próximas"],
-        ["nueva", "Crear tarea: isla título [@AAAA-MM-DD]"],
+        ["resumen", "El resumen de la mañana, ahora"],
+        ["horario", "Clases de la semana"],
+        ["nivel", "Puntos, racha y niveles"],
+        ["semana", "Resumen semanal por isla"],
+        ["nueva", "Crear tarea: isla título [@AAAA-MM-DD] [~semanal]"],
         ["hecha", "Cerrar tarea: isla número"],
       ].map(([command, description]) => ({ command, description })),
     });

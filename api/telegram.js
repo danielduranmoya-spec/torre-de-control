@@ -1,9 +1,15 @@
 // POST /api/telegram → mensajes que le escribes al bot.
 import { json, safeEqual } from "../lib/auth.js";
 import { send, esc } from "../lib/telegram.js";
-import { readState, createIssue, closeIssue, resolveRepo, findIsland } from "../lib/github.js";
+import { readState, createIssue, resolveRepo, findIsland } from "../lib/github.js";
 import { agenda, fecha } from "../lib/agenda.js";
 import { askClaude } from "../lib/claude.js";
+import { REGLAS, lineaRepetir, completar } from "../lib/repetir.js";
+import { leerProgreso } from "../lib/progreso.js";
+import { leerConfig } from "../lib/config.js";
+import { enPausa } from "../lib/horario.js";
+import { textoSemana, resumenDiario } from "../lib/resumen.js";
+import { esFecha, today } from "../lib/fechas.js";
 
 const HELP = `<b>Torre de control</b> en línea.
 /estado · resumen de todas las islas
@@ -12,11 +18,15 @@ const HELP = `<b>Torre de control</b> en línea.
 /bloqueos · lo que está atascado
 /hechas · lo terminado en 7 días
 /calendario · fechas límite próximas
-/nueva isla título [@2026-12-31] · crea una tarea
+/resumen · el resumen de la mañana, ahora
+/horario · clases de la semana
+/nivel · puntos, racha y niveles
+/semana · resumen semanal por isla
+/nueva isla título [@2026-12-31] [~semanal] · crea una tarea
 /hecha isla número · cierra una tarea
 O escríbeme lo que quieras y te respondo con el estado real.`;
 
-const line = (t) => `• <a href="${esc(t.url)}">#${t.number}</a> ${esc(t.title)}${t.blocked ? " 🚧" : t.doing ? " ⏳" : ""}${t.due ? ` 📅 ${fecha(t.due)}` : ""}`;
+const line = (t) => `• <a href="${esc(t.url)}">#${t.number}</a> ${esc(t.title)}${t.blocked ? " 🚧" : t.doing ? " ⏳" : ""}${t.repetir ? " 🔁" : ""}${t.due ? ` 📅 ${fecha(t.due)}` : ""}`;
 
 function estado(s) {
   const T = s.totals;
@@ -45,6 +55,24 @@ async function handle(text, s, replyTo) {
       return s.islands.map((i) => `🏝 ${i.url ? `<a href="${esc(i.url)}">${esc(i.name)}</a>` : esc(i.name)} <code>${esc(i.id)}</code> · ${i.tasks.length} tareas`).join("\n") || "No hay islas.";
     case "/calendario":
       return agenda(s, Number(arg) || 30);
+    case "/resumen": {
+      const [progreso, config] = await Promise.all([leerProgreso().catch(() => null), leerConfig().catch(() => null)]);
+      return resumenDiario(s, { progreso, config });
+    }
+    case "/horario": {
+      const c = await leerConfig(), D = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+      if (!c.horario.length) return "🏫 Aún no hay horario. Añádelo en la web, pestaña Clases.";
+      return `🏫 <b>Horario</b>${enPausa(c, today()) ? ` (en pausa hasta el ${fecha(c.pausaHasta)})` : ""}\n` + D.map((d, k) => [d, c.horario.filter((x) => x.dia === k + 1)]).filter(([, l]) => l.length)
+        .map(([d, l]) => `<b>${d}</b>\n${l.map((x) => `• ${x.inicio}–${x.fin} ${esc(x.nombre)}${x.aula ? ` · ${esc(x.aula)}` : ""}`).join("\n")}`).join("\n");
+    }
+    case "/nivel": {
+      const p = await leerProgreso(), con = (l) => l.filter((x) => x.xp).slice(0, 8).map((x) => `• ${esc(x.name)}: nivel ${x.nivel} · ${x.xp} pts`).join("\n") || "Aún nada.";
+      return `⭐ <b>Nivel ${p.total.nivel}</b> · ${p.total.xp} pts (faltan ${p.total.siguiente - p.total.xp})\n🔥 Racha: ${p.racha.actual} · mejor: ${p.racha.mejor}\n\n<b>Islas</b>\n${con(p.islas)}\n\n<b>Personajes</b>\n${con(p.personajes)}`;
+    }
+    case "/semana": {
+      const p = await leerProgreso();
+      return `${textoSemana(p.semana)}\n\n${textoSemana(p.anterior)}`;
+    }
     case "/tareas": {
       const one = arg ? findIsland(arg, s.islands) : null;
       if (arg && !one) return `No encuentro la isla «${esc(arg)}». Mira los nombres con /islas.`;
@@ -68,10 +96,13 @@ async function handle(text, s, replyTo) {
       const [isla, ...words] = rest;
       const repo = resolveRepo(isla, s.islands);
       const dueWord = words.find((w) => /^@\d{4}-\d{2}-\d{2}$/.test(w));
-      const title = words.filter((w) => w !== dueWord).join(" ");
-      if (!repo || !title) return "Uso: /nueva isla título de la tarea [@2026-12-31]";
-      const due = dueWord?.slice(1);
-      const body = `Creada desde Telegram (torre de control).${due ? `\n\nFecha límite: ${due}` : ""}`;
+      const repWord = words.find((w) => /^~/.test(w)), regla = repWord?.slice(1).toLowerCase();
+      const title = words.filter((w) => w !== dueWord && w !== repWord).join(" ");
+      if (!repo || !title) return "Uso: /nueva isla título de la tarea [@2026-12-31] [~semanal]";
+      if (regla && !REGLAS.includes(regla)) return `Repeticiones posibles: ${REGLAS.map((r) => "~" + r).join(", ")}.`;
+      if (dueWord && !esFecha(dueWord.slice(1))) return "Esa fecha no existe. Usa @AAAA-MM-DD.";
+      const due = dueWord?.slice(1) || (regla ? today() : undefined);
+      const body = `Creada desde Telegram (torre de control).${due ? `\n\nFecha límite: ${due}` : ""}${regla ? `\n${lineaRepetir(regla, due)}` : ""}`;
       const issue = await createIssue(repo, title, body);
       return `🆕 Tarea creada en <b>${esc(repo)}</b>: <a href="${esc(issue.html_url)}">#${issue.number} ${esc(issue.title)}</a>${due ? `\n📅 Vence el ${fecha(due)}` : ""}`;
     }
@@ -80,12 +111,12 @@ async function handle(text, s, replyTo) {
       const repo = resolveRepo(isla, s.islands);
       const n = Number(String(num || "").replace("#", ""));
       if (!repo || !n) return "Uso: /hecha isla número";
-      const issue = await closeIssue(repo, n);
-      return `✅ Cerrada <a href="${esc(issue.html_url)}">#${issue.number} ${esc(issue.title)}</a>`;
+      const { issue, siguiente } = await completar(repo, n);
+      return `✅ Cerrada <a href="${esc(issue.html_url)}">#${issue.number} ${esc(issue.title)}</a>${siguiente ? `\n🔁 La siguiente, el ${fecha(siguiente.fecha)}` : ""}`;
     }
     default:
       if (cmd.startsWith("/")) return `No conozco ese comando.\n\n${HELP}`;
-      return askClaude(text, s, replyTo);
+      return askClaude(text, s, { replyTo, horario: (await leerConfig().catch(() => null))?.horario });
   }
 }
 
