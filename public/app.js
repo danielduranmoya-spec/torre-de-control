@@ -47,7 +47,7 @@ const SKINS = [
 // El equipo elegido por Daniel: solo estos seis salen en el mapa y en los avisos
 const EQUIPO = ["Bufón", "Enigma", "Pingüino", "Dos Caras", "Hielo", "Comisario"];
 const TEAM = SKINS.filter((s) => EQUIPO.includes(s.n));
-const skinOf = (a) => TEAM[hash(a.url && a.url !== "#" ? a.url : `${a.repo}|${a.kind}|${a.number}|${a.title}`) % TEAM.length];
+const skinOf = (a) => TEAM.find((k) => k.n === a.personaje) || TEAM[hash(a.url && a.url !== "#" ? a.url : `${a.repo}|${a.kind}|${a.number}|${a.title}`) % TEAM.length];
 function drawSkin(c, sk, X, Y) {
   // X,Y: centro de los pies
   const x0 = X - 3, y0 = Y - 9;
@@ -77,7 +77,7 @@ function demoState() {
   const I = (name, tipo, tasks, agents, workers, done, grupo = "Proyectos") => {
     const id = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-");
     const repo = "demo/" + id;
-    const T = tasks.map(([title, o = {}], k) => ({ key: `${repo}#${k + 1}`, repo, repoName: id, number: k + 1, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), due: o.due != null ? day(o.due) : null, hora: o.h || null, evento: !!o.ev, createdAt: iso(200 - k), updatedAt: iso(k) }));
+    const T = tasks.map(([title, o = {}], k) => ({ key: `${repo}#${k + 1}`, repo, repoName: id, number: k + 1, title, url: "#", labels: [], assignees: o.a || [], blocked: !!o.b, doing: !!o.d || !!(o.a && o.a.length), due: o.due != null ? day(o.due) : null, hora: o.h || null, evento: !!o.ev, clase: o.c || (o.ev ? "evento" : "tarea"), repetir: o.r || null, createdAt: iso(200 - k), updatedAt: iso(k) }));
     const A = agents.map(([kind, title, by, link]) => ({ kind, repo, title, by, bot: /claude|bot|actions/.test(by), number: 40 + ++seq, url: "#", tasks: link ? [`${repo}#${link}`] : [] }));
     const W = workers.map(([login, keys]) => ({ login, bot: /claude/.test(login), tasks: keys.length, doing: keys.map((k) => `#${k} ${tasks[k - 1][0]}`), taskKeys: keys.map((k) => `${repo}#${k}`) }));
     return { id, name, tipo, grupo, repos: [repo], url: "#", description: "Proyecto de ejemplo", tasks: T, agents: A, workers: W, done: done.map(([t, h], k) => ({ number: 90 + k, repo, title: t, url: "#", type: "issue", closedAt: iso(h) })) };
@@ -94,9 +94,9 @@ function demoState() {
       I("Santuario Brainrot", "catedral", [], [], [], [["Vídeo de presentación", 120]]),
       I("Web personal", "ciudad", [["Caso de estudio Melli", { due: 11 }]], [], [], [["Modo oscuro", 20]]),
       I("Melli 3D", "laboratorio", [], [], [], [["Abeja guiada por scroll", 60]]),
-      I("Redes y Servicios", "ciudad", [["Práctica de subredes", { a: ["daniel"], due: 2 }], ["Examen parcial", { due: 12 }]], [], [["daniel", [1]]], [], "Asignaturas"),
-      I("Medios de Transmisión", "puerto", [["Problemas de fibra óptica", { due: 6 }]], [], [], [["Resumen tema 2", 30]], "Asignaturas"),
-      I("Agenda", "catedral", [["Cita en el dentista", { due: 1, h: "10:30", ev: true }], ["Pagar la cuota del gimnasio", { due: 0 }], ["Cena de Navidad", { due: 3, h: "21:00", ev: true }]], [], [], [], "Agenda"),
+      I("Criptografía", "ciudad", [["Práctica de cifrado", { a: ["daniel"], due: 2, c: "entrega" }], ["Examen parcial", { due: 7, h: "09:00", c: "examen" }]], [], [["daniel", [1]]], [], "Asignaturas"),
+      I("Astronomía", "puerto", [["Mapa estelar", { due: 6, c: "entrega" }], ["Examen final", { due: 24, h: "16:00", c: "examen" }]], [], [], [["Resumen tema 2", 30]], "Asignaturas"),
+      I("Agenda", "catedral", [["Cita en el dentista", { due: 1, h: "10:30", ev: true }], ["Pagar la cuota del gimnasio", { due: 0, r: "mensual" }], ["Cena de Navidad", { due: 3, h: "21:00", ev: true }]], [], [], [], "Agenda"),
     ],
   };
 }
@@ -120,10 +120,16 @@ const cv = $("cv"), ctx = cv.getContext("2d"), main = $("main");
 let VW = 800, VH = 600;
 const cam = { x: 0, y: 0, s: 1 }, camT = { x: 0, y: 0, s: 1 }, fit = { x: 0, y: 0, s: 1 };
 let view = "overview"; // overview | island | free
-let towerGfx = null, gfx = [], pos = [], skyGfx = null, drops = [], shimmer = [], fogs = [], flares = [];
+let towerGfx = null, gfx = [], pos = [], skyGfx = null, skyDia = null, drops = [], shimmer = [], fogs = [], flares = [];
 let flash = 0, nextFlash = performance.now() + 15000;
 
 function mk(w, h) { const c = document.createElement("canvas"); c.width = Math.max(1, Math.ceil(w)); c.height = Math.max(1, Math.ceil(h)); const x = c.getContext("2d"); x.imageSmoothingEnabled = false; return [c, x]; }
+// Luz de la escena: 1 = noche, 0 = día. En automático, de noche entre las 19:00 y las 8:00.
+let modoLuz = store.get("torre.luz") || "auto";
+const esNoche = () => (modoLuz === "auto" ? new Date().getHours() >= 19 || new Date().getHours() < 8 : modoLuz === "noche");
+let noche = esNoche() ? 1 : 0;
+let senal = 0; // batseñal: 1 encendida (hay tareas vencidas), 0 apagada
+const mezcla = (a, b, k) => { const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); const A = p(a), B = p(b); return `rgb(${A.map((v, i) => Math.round(v + (B[i] - v) * k))})`; };
 const w2s = (x, y) => [(x - cam.x) * cam.s + VW / 2, (y - cam.y) * cam.s + VH / 2];
 const s2w = (x, y) => [(x - VW / 2) / cam.s + cam.x, (y - VH / 2) / cam.s + cam.y];
 
@@ -160,11 +166,14 @@ function prism(x, X, Y, hw, h, top, l, r) {
   }
   return Y - h - Math.floor(hw / 2);
 }
+// Luces encendidas del dibujo en curso: de noche se repintan encima con halo.
+let LUCES = null;
+const luz = (x, y, c, h = 1) => { if (LUCES) LUCES.push([x, y, c, h]); };
 function windows(x, X, Y, hw, h, st, R, lit = "#ffc35c", dark = "#1c2836", step = 4, p = 0.2) {
   const c = st === "b" ? ["#ff5a4e", "#5a2020", 0.6] : st === "d" ? ["#ffc35c", "#5b4824", 0.65] : [lit, dark, p];
   for (let dx = -hw + 1; dx < hw - 1; dx += 2) {
     const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2);
-    for (let wy = Y - h + s + 3; wy < Y + s - 2; wy += step) { x.fillStyle = R() < c[2] ? c[0] : c[1]; x.fillRect(X + dx, wy, 1, 2); }
+    for (let wy = Y - h + s + 3; wy < Y + s - 2; wy += step) { const on = R() < c[2]; x.fillStyle = on ? c[0] : c[1]; x.fillRect(X + dx, wy, 1, 2); if (on || hash(`${X + dx},${wy}`) % 4 === 0) luz(X + dx, wy, c[0], 2); }
   }
 }
 function roofPyr(x, X, Y, hw, h, ph, cl, cr) {
@@ -282,7 +291,7 @@ function landmark(x, tipo, X, Y, R, fx) {
     }
     case "catedral": {
       prism(x, X, Y, 6, 14, null, "#4b4560", "#38334a");
-      x.fillStyle = "#e0a84a"; x.fillRect(X - 4, Y - 10, 3, 3); x.fillStyle = "#b04a5a"; x.fillRect(X - 3, Y - 9, 1, 1);
+      x.fillStyle = "#e0a84a"; x.fillRect(X - 4, Y - 10, 3, 3); luz(X - 3, Y - 10, "#ffc35c", 3); x.fillStyle = "#b04a5a"; x.fillRect(X - 3, Y - 9, 1, 1);
       roofPyr(x, X, Y, 6, 14, 6, "#2b2840", "#1f1d30");
       for (const sx of [-5, 4]) { prism(x, X + sx, Y + (sx < 0 ? -1 : 1), 2, 22, null, "#4b4560", "#38334a"); roofPyr(x, X + sx, Y + (sx < 0 ? -1 : 1), 2, 22, 9, "#2b2840", "#1f1d30"); }
       break;
@@ -307,7 +316,7 @@ function landmark(x, tipo, X, Y, R, fx) {
     }
     default: { // reloj gótico
       const top = prism(x, X, Y, 4, 32, "#344a5f", "#22303f", "#18222e");
-      x.fillStyle = "#ffe9a0"; x.fillRect(X - 3, Y - 28, 2, 2); x.fillStyle = "#1c2836"; x.fillRect(X - 3, Y - 28, 1, 1);
+      x.fillStyle = "#ffe9a0"; x.fillRect(X - 3, Y - 28, 2, 2); luz(X - 2, Y - 28, "#ffe9a0", 2); x.fillStyle = "#1c2836"; x.fillRect(X - 3, Y - 28, 1, 1);
       roofPyr(x, X, Y - 32 + 0, 4, 0, 9, "#2a3c4f", "#1f2d3c"); x.fillStyle = "#3f5870"; x.fillRect(X, top - 14, 1, 5);
       fx.push({ k: "blink", x: X, y: top - 15, c: "#ff5a4e" });
     }
@@ -323,13 +332,34 @@ function decor(x, tipo, X, Y, R) {
     case "laboratorio": x.fillStyle = "#24343e"; x.fillRect(X - 3, Y - 2, 6, 2); x.fillStyle = "#3f8fb0"; x.fillRect(X - 3, Y - 3, 6, 1); break;
     case "catedral": x.fillStyle = "#6a6580"; x.fillRect(X - 2, Y - 3, 2, 3); x.fillRect(X + 2, Y - 2, 2, 2); if (v < 0.5) { x.fillStyle = "#2a2433"; x.fillRect(X + 4, Y - 7, 1, 7); x.fillRect(X + 3, Y - 6, 1, 1); x.fillRect(X + 5, Y - 5, 2, 1); } break;
     case "jardin": bush(x, X - 2, Y, R); if (v < 0.7) bush(x, X + 3, Y + 1, R, "#2a5e30"); break;
-    default: x.fillStyle = "#2a3c4f"; x.fillRect(X, Y - 6, 1, 6); x.fillStyle = "#ffc35c"; x.fillRect(X, Y - 7, 1, 1); if (v < 0.4) { x.fillStyle = "#1a2532"; x.fillRect(X + 2, Y - 1, 3, 1); }
+    default: x.fillStyle = "#2a3c4f"; x.fillRect(X, Y - 6, 1, 6); x.fillStyle = "#ffc35c"; x.fillRect(X, Y - 7, 1, 1); luz(X, Y - 7, "#ffc35c"); if (v < 0.4) { x.fillStyle = "#1a2532"; x.fillRect(X + 2, Y - 1, 3, 1); }
   }
+}
+
+// Dos versiones del mismo dibujo: de día (más clara) y de noche (oscura, con las luces y su halo).
+function deNoche(c, luces) {
+  const [n, x] = mk(c.width, c.height);
+  x.drawImage(c, 0, 0); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(3,9,26,.42)"; x.fillRect(0, 0, n.width, n.height);
+  x.globalCompositeOperation = "lighter";
+  for (const [X, Y, col, h] of luces) { x.fillStyle = col; x.globalAlpha = 0.1; x.fillRect(X - 2, Y - 2, 5, h + 4); x.globalAlpha = 0.16; x.fillRect(X - 1, Y - 1, 3, h + 2); }
+  x.globalAlpha = 1; x.globalCompositeOperation = "source-over";
+  for (const [X, Y, col, h] of luces) { x.fillStyle = col; x.fillRect(X, Y, 1, h); }
+  return n;
+}
+function deDia(c) {
+  const [n, x] = mk(c.width, c.height);
+  x.drawImage(c, 0, 0); x.globalCompositeOperation = "source-atop"; x.fillStyle = "rgba(255,226,180,.17)"; x.fillRect(0, 0, n.width, n.height);
+  return n;
+}
+function pintarCapas(g, X, Y) {
+  if (noche < 0.99) ctx.drawImage(g.dia, X, Y);
+  if (noche > 0.01) { const a = ctx.globalAlpha; ctx.globalAlpha = a * noche; ctx.drawImage(g.canvas, X, Y); ctx.globalAlpha = a; }
 }
 
 function islandRadius(isl) { return isl.tasks.length > 3 ? 3 : 2; }
 
 function buildIsland(isl) {
+  LUCES = [];
   const tipo = tipoOf(isl), B = BIOMES[tipo];
   const R = rng(hash(isl.id));
   const r = islandRadius(isl);
@@ -367,10 +397,12 @@ function buildIsland(isl) {
   for (const [a, b] of tiles) if (!used.has(a + "," + b) && R() < 0.6) { const sx = ox + (a - b) * 8 + Math.round((R() - 0.5) * 6), sy = oy + (a + b) * 4 + 1; objs.push({ y: sy, f: () => decor(x, tipo, sx, sy, R) }); }
   objs.sort((p, q) => p.y - q.y).forEach((o) => o.f());
   for (const f of fx) { if (f.k !== "boat") { f.x -= ox; f.y -= oy; } f.seed = R() * 100; }
-  return { canvas: c, ox, oy, r, tipo, centers, spots, fx };
+  const luces = LUCES; LUCES = null;
+  return { canvas: deNoche(c, luces), dia: deDia(c), ox, oy, r, tipo, centers, spots, fx };
 }
 
 function buildTower() {
+  LUCES = [];
   const r = 4, ox = 16 * r + 16, tiers = [[16, 46], [12, 34], [9, 26], [6, 18]];
   const total = tiers.reduce((n, t) => n + t[1] + Math.floor(t[0] / 2), 0) + 40;
   const oy = total + 8 * r + 10;
@@ -386,7 +418,7 @@ function buildTower() {
       const s = Math.floor((hw - Math.abs(dx + 0.5)) / 2);
       x.fillStyle = "#3a5068"; x.fillRect(ox + dx, base - h - s, 1, 2 * s + 1);
       x.fillStyle = dx < 0 ? "#1f2d3c" : "#151f2b"; x.fillRect(ox + dx, base - h + s, 1, h + 1);
-      if (Math.abs(dx) < hw - 1 && (dx & 1) === 0) for (let wy = base - h + s + 3; wy < base + s - 2; wy += 3) { const v = R(); x.fillStyle = v < 0.22 ? "#ffc35c" : v < 0.32 ? "#8fe6ff" : "#0e1822"; x.fillRect(ox + dx, wy, 1, 2); }
+      if (Math.abs(dx) < hw - 1 && (dx & 1) === 0) for (let wy = base - h + s + 3; wy < base + s - 2; wy += 3) { const v = R(); x.fillStyle = v < 0.22 ? "#ffc35c" : v < 0.32 ? "#8fe6ff" : "#0e1822"; x.fillRect(ox + dx, wy, 1, 2); if (v < 0.45) luz(ox + dx, wy, v < 0.22 || v > 0.38 ? "#ffc35c" : "#8fe6ff", 2); }
     }
     // gárgolas
     x.fillStyle = "#0e1620";
@@ -399,24 +431,25 @@ function buildTower() {
   x.fillStyle = "#4b6580"; x.fillRect(ox - 5, base - 9, 10, 2);
   x.fillStyle = "#fff3c4"; x.fillRect(ox - 3, base - 12, 6, 3);
   x.fillStyle = "#3f5870"; x.fillRect(ox, base - 30, 1, 18);
-  return { canvas: c, ox, oy, lamp: [0, base - 11 - oy], tip: [0, base - 30 - oy] };
+  const luces = LUCES; LUCES = null;
+  return { canvas: deNoche(c, luces), dia: deDia(c), ox, oy, lamp: [0, base - 11 - oy], tip: [0, base - 30 - oy] };
 }
 
 // Cielo y ciudad lejana (en pantalla, con paralaje vertical).
-function buildSky() {
+function buildSky(dia) {
   const h = Math.round(Math.max(150, VH * 0.34)), w = VW, P = 2;
   const [c, x] = mk(Math.ceil(w / P), Math.ceil(h / P));
   const W = c.width, H = c.height;
   const R = rng(99);
-  for (let s = 0; s < W * 0.35; s++) { x.fillStyle = R() < 0.3 ? "#8fb6d1" : "#3d5d78"; x.fillRect(Math.floor(R() * W), Math.floor(R() * H * 0.7), 1, 1); }
+  if (!dia) for (let s = 0; s < W * 0.35; s++) { x.fillStyle = R() < 0.3 ? "#8fb6d1" : "#3d5d78"; x.fillRect(Math.floor(R() * W), Math.floor(R() * H * 0.7), 1, 1); }
   const mx = Math.round(W * 0.86), my = Math.round(H * 0.28), mr = Math.max(5, Math.round(H * 0.09));
-  for (let yy = -mr; yy <= mr; yy++) for (let xx = -mr; xx <= mr; xx++) if (xx * xx + yy * yy <= mr * mr) { x.fillStyle = (xx + 2) ** 2 + (yy - 1) ** 2 < mr * mr * 0.5 ? "#d9e9f2" : "#b8cfdd"; x.fillRect(mx + xx, my + yy, 1, 1); }
+  for (let yy = -mr; yy <= mr; yy++) for (let xx = -mr; xx <= mr; xx++) if (xx * xx + yy * yy <= mr * mr) { x.fillStyle = (xx + 2) ** 2 + (yy - 1) ** 2 < mr * mr * 0.5 ? (dia ? "#fff4d6" : "#d9e9f2") : dia ? "#f3dcaa" : "#b8cfdd"; x.fillRect(mx + xx, my + yy, 1, 1); }
   let px = 0;
   while (px < W) {
     const bw = 5 + Math.floor(R() * 12), bh = 5 + Math.floor(R() * H * 0.22) + (R() < 0.12 ? 14 : 0);
-    x.fillStyle = R() < 0.5 ? "#0a1828" : "#0c1d30"; x.fillRect(px, H - bh, bw, bh);
+    x.fillStyle = R() < 0.5 ? (dia ? "#4a6276" : "#0a1828") : dia ? "#546c7f" : "#0c1d30"; x.fillRect(px, H - bh, bw, bh);
     if (R() < 0.3) x.fillRect(px + (bw >> 1) - 1, H - bh - 5, 2, 5);
-    for (let wy = H - bh + 2; wy < H - 2; wy += 3) for (let wx = px + 1; wx < px + bw - 1; wx += 2) if (R() < 0.08) { x.fillStyle = R() < 0.7 ? "#a38242" : "#4f7f9c"; x.fillRect(wx, wy, 1, 1); }
+    for (let wy = H - bh + 2; wy < H - 2; wy += 3) for (let wx = px + 1; wx < px + bw - 1; wx += 2) if (R() < (dia ? 0.02 : 0.16)) { x.fillStyle = R() < 0.7 ? "#c79a48" : "#4f7f9c"; x.fillRect(wx, wy, 1, 1); }
     px += bw + Math.floor(R() * 2);
   }
   return { canvas: c, w, h };
@@ -445,7 +478,7 @@ function worldBounds() {
 }
 function hudBottom() {
   const cr = $("crest");
-  if (cr.offsetParent && getComputedStyle(cr).display !== "none") return cr.offsetTop + cr.offsetHeight * 0.55;
+  if (cr.offsetParent && getComputedStyle(cr).display !== "none") return cr.offsetTop + cr.offsetHeight * 0.72;
   return 70;
 }
 function computeFit() {
@@ -474,7 +507,7 @@ function focusIsland(id, openTab = true) {
 function resize() {
   VW = main.clientWidth; VH = main.clientHeight;
   cv.width = VW; cv.height = VH; ctx.imageSmoothingEnabled = false;
-  skyGfx = buildSky();
+  skyGfx = buildSky(); skyDia = buildSky(true);
   const R = rng(5);
   shimmer = Array.from({ length: Math.round(VW * VH / 1800) }, () => ({ x: R(), y: R(), p: R() * 6.28, l: 3 + Math.floor(R() * 6) }));
   drops = Array.from({ length: reduce ? 0 : Math.round(VW / 7) }, () => ({ x: R() * VW, y: R() * VH, v: 5 + R() * 4 }));
@@ -513,7 +546,7 @@ function drawIsland(i, t) {
   const wob = Math.sin(t / 700 + i) * 1.5;
   ctx.fillStyle = "rgba(111,220,255,0.10)";
   for (let k = -g.r * 18 - 4; k <= g.r * 18 + 4; k += 3) ctx.fillRect(p.x + k, Math.round(p.y + g.r * 8 + 10 + wob - Math.abs(k) * 0.18), 2, 1);
-  ctx.drawImage(g.canvas, p.x - g.ox, p.y - g.oy);
+  pintarCapas(g, p.x - g.ox, p.y - g.oy);
   if (isl.id === selected) {
     ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = 0.14 + 0.05 * Math.sin(t / 300);
     ctx.drawImage(g.canvas, p.x - g.ox, p.y - g.oy);
@@ -583,7 +616,7 @@ function drawIsland(i, t) {
       ctx.fillStyle = "rgba(111,220,255,0.12)"; ctx.fillRect(X, Y + 3, 1, 10);
     }
     // Personaje con propulsores: pies en Y+1, halo según el tipo de agente
-    const halo = dr.a.kind === "workflow" ? "255,195,92" : "111,220,255";
+    const halo = dr.a.kind === "hilo" ? "91,227,168" : dr.a.kind === "workflow" ? "255,195,92" : "111,220,255";
     ctx.fillStyle = `rgba(${halo},0.35)`; ctx.fillRect(X - 4, Y + 3, 9, 1); ctx.fillStyle = `rgba(${halo},0.18)`; ctx.fillRect(X - 3, Y + 4, 7, 1);
     drawSkin(ctx, dr.skin, X, Y + 1);
     if (Math.floor(t / 90 + dr.ang) % 2) { ctx.fillStyle = "#ffc35c"; ctx.fillRect(X - 2, Y + 1, 1, 1); ctx.fillRect(X + 2, Y + 1, 1, 1); }
@@ -594,7 +627,7 @@ function drawIsland(i, t) {
 
 function drawTower(t) {
   const g = towerGfx; if (!g) return;
-  ctx.drawImage(g.canvas, -g.ox, -g.oy);
+  pintarCapas(g, -g.ox, -g.oy);
   if (Math.floor(t / 700) % 2) { ctx.fillStyle = "#ff5a4e"; ctx.fillRect(g.tip[0], g.tip[1] - 1, 1, 2); }
   // Foco secundario hacia la isla seleccionada
   const idx = state ? state.islands.findIndex((i) => i.id === selected) : -1;
@@ -611,7 +644,7 @@ function drawTower(t) {
 // Haz principal: de la cumbre de la torre a la señal del cielo (en pantalla).
 function drawSignalBeam(t) {
   if (!towerGfx) return;
-  const k = Math.max(0, Math.min(1, 1.6 - (cam.s / fit.s - 1) * 1.6));
+  const k = Math.max(0, Math.min(1, 1.6 - (cam.s / fit.s - 1) * 1.6)) * senal * (0.6 + 0.4 * noche);
   const cr = $("crest");
   if (k <= 0.01 || getComputedStyle(cr).display === "none") return;
   const [lx, ly] = w2s(towerGfx.lamp[0], towerGfx.lamp[1]);
@@ -628,6 +661,8 @@ function drawSignalBeam(t) {
 
 function frame(t) {
   if (!skyGfx) return requestAnimationFrame(frame);
+  noche += ((esNoche() ? 1 : 0) - noche) * (reduce ? 1 : 0.04);
+  senal += ((vencidas() ? 1 : 0) - senal) * (reduce ? 1 : 0.05);
   // Cámara suave
   const ease = reduce ? 1 : 0.12;
   cam.x += (camT.x - cam.x) * ease; cam.y += (camT.y - cam.y) * ease; cam.s = Math.exp(Math.log(cam.s) + (Math.log(camT.s) - Math.log(cam.s)) * ease);
@@ -636,11 +671,14 @@ function frame(t) {
   const b = worldBounds();
   const hz = Math.round(w2s(0, b.y0 + 34)[1]);
   const sky = ctx.createLinearGradient(0, hz - skyGfx.h, 0, hz);
-  sky.addColorStop(0, "#050c16"); sky.addColorStop(1, "#12304a");
+  sky.addColorStop(0, mezcla("#34536d", "#040912", noche)); sky.addColorStop(1, mezcla("#b7a88f", "#12304a", noche));
   ctx.fillStyle = sky; ctx.fillRect(0, 0, VW, Math.max(0, hz));
-  if (hz > 0) ctx.drawImage(skyGfx.canvas, 0, hz - skyGfx.h, skyGfx.w, skyGfx.h);
+  if (hz > 0) {
+    if (noche < 0.99) ctx.drawImage(skyDia.canvas, 0, hz - skyGfx.h, skyGfx.w, skyGfx.h);
+    if (noche > 0.01) { ctx.globalAlpha = noche; ctx.drawImage(skyGfx.canvas, 0, hz - skyGfx.h, skyGfx.w, skyGfx.h); ctx.globalAlpha = 1; }
+  }
   const sea = ctx.createLinearGradient(0, Math.max(0, hz), 0, VH);
-  sea.addColorStop(0, "#0b2236"); sea.addColorStop(1, "#050d17");
+  sea.addColorStop(0, mezcla("#3d687f", "#0b2236", noche)); sea.addColorStop(1, mezcla("#1c3e55", "#040a13", noche));
   ctx.fillStyle = sea; ctx.fillRect(0, Math.max(0, hz), VW, VH - Math.max(0, hz));
   ctx.fillStyle = "#1b3a55"; ctx.fillRect(0, hz, VW, 1);
   for (const s of shimmer) { const y = Math.max(hz, 0) + 3 + s.y * (VH - Math.max(hz, 0)); const v = Math.sin(t / 900 + s.p); if (v > 0.78) { ctx.fillStyle = v > 0.94 ? "#3f7ea6" : "#1d4b6b"; ctx.fillRect(Math.round(s.x * VW), Math.round(y), s.l, 1); } }
@@ -712,7 +750,7 @@ function renderTags() {
   // Cada edificio lleva su tarea y quién trabaja en ella (agentes y personas).
   box.innerHTML = g.spots.map((s) => {
     const t = s.task;
-    const ag = g.drones.filter((d) => d.link === s).map((d) => `<b>${skinImg(d.skin)} ${esc(d.skin.n)} · ${d.a.kind === "pr" ? "PR #" + d.a.number : "workflow"}</b>`);
+    const ag = g.drones.filter((d) => d.link === s).map((d) => `<b>${skinImg(d.skin)} ${esc(d.skin.n)} · ${d.a.kind === "pr" ? "PR #" + d.a.number : d.a.kind === "hilo" ? "trabajando" : "workflow"}</b>`);
     const wk = g.walkers.filter((w) => w.homes.includes(s)).map((w) => `<i>${w.w.bot ? "🤖" : "👷"} ${esc(w.w.login)}</i>`);
     const due = t.due ? `<u class="${daysTo(t.due) < 0 ? "late" : ""}">📅 ${esc(fdate(t.due))}</u>` : "";
     const meta = [due, ...ag, ...wk].join(" ");
@@ -781,14 +819,30 @@ $("back").addEventListener("click", goOverview);
 addEventListener("keydown", (e) => { if (e.key === "Escape" && view !== "overview") goOverview(); });
 
 // ================= Panel lateral =================
-const TABS = ["tareas", "calendario", "isla", "registro"];
+const TABS = ["tareas", "calendario", "clases", "isla", "registro"];
 function setTab(t) { tab = t; for (const id of TABS) $("t-" + id).setAttribute("aria-selected", String(id === t)); renderView(); }
 for (const id of TABS) $("t-" + id).addEventListener("click", () => setTab(id));
 
 const okBtn = (t) => `<button type="button" class="ok-btn" data-done="${esc(t.key || "")}" title="Completar" aria-label="Completar ${esc(t.title)}">✓</button>`;
-const taskRow = (t, extra = "") => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><span class="tt">${esc(t.title)}</span><small>${extra}#${t.number}${t.assignees?.length ? " · " + esc(t.assignees.join(", ")) : ""}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small>${dueChip(t.due)}</div>${okBtn(t)}</div>`;
+const taskRow = (t, extra = "") => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot ${t.blocked ? "b" : t.doing ? "d" : ""}"></span><div><span class="tt">${esc(t.title)}</span><small>${extra}#${t.number}${t.assignees?.length ? " · " + esc(t.assignees.join(", ")) : ""}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small>${dueChip(t.due)}${repChip(t)}</div>${okBtn(t)}</div>`;
+const repChip = (t) => (t.repetir ? `<button type="button" class="due rep" data-rep="${esc(t.key)}" title="Pulsa para que deje de repetirse">🔁 ${esc(t.repetir)}</button>` : "");
+// Dos toques: el primero pregunta, el segundo quita la repetición.
+async function pararSerie(b) {
+  if (!b.classList.contains("seguro")) { b.classList.add("seguro"); b.textContent = "¿Dejar de repetir?"; setTimeout(() => { if (b.isConnected && b.classList.contains("seguro")) renderView(); }, 4000); return; }
+  b.classList.remove("seguro"); b.disabled = true;
+  const t = state.islands.flatMap((i) => i.tasks).find((x) => x.key === b.dataset.rep); if (!t) return;
+  try {
+    if (mode !== "demo") {
+      const res = await fetch("/api/tareas", { method: "PATCH", headers: { "content-type": "application/json", "x-dashboard-key": store.get("torre.key") || "" }, body: JSON.stringify({ repo: t.repo, number: t.number, accion: "parar" }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `error ${res.status}`);
+    }
+    t.repetir = null; toast(`«${t.title}» ya no se repite`);
+  } catch (e) { toast(`No se pudo cambiar «${t.title}»: ${e.message}`, true); }
+  renderView();
+}
 
 function bindHover(v) {
+  v.querySelectorAll("[data-rep]").forEach((b) => b.addEventListener("click", () => pararSerie(b)));
   v.querySelectorAll("[data-hk]").forEach((el) => { el.addEventListener("mouseenter", () => { hlKey = el.dataset.hk || null; }); el.addEventListener("mouseleave", () => { hlKey = null; }); });
   v.querySelectorAll("[data-isl]").forEach((b) => b.addEventListener("click", () => focusIsland(b.dataset.isl)));
   v.querySelectorAll("[data-done]").forEach((b) => b.addEventListener("click", (e) => { e.stopPropagation(); completeTask(b.dataset.done); }));
@@ -807,7 +861,7 @@ function renderCalendar(v) {
     const dots = list.slice(0, 4).map((t) => `<i style="background:${t.blocked ? "var(--red)" : islColor(t.isl.id)}"></i>`).join("");
     cells += `<button type="button" data-day="${ds}" class="${d.getMonth() !== m ? "out" : ""} ${ds === today ? "today" : ""} ${ds === calDay ? "sel" : ""} ${late ? "late" : ""}" aria-label="${fdate(ds, { weekday: "long", day: "numeric", month: "long" })}${list.length ? `, ${list.length} tareas` : ""}">${d.getDate()}<span class="dots">${dots}</span>${list.length > 4 ? `<span class="more">+${list.length - 4}</span>` : ""}</button>`;
   }
-  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><span class="tt">${t.evento ? "📅 " : ""}${esc(t.title)}</span><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button>${t.hora ? " · " + esc(t.hora) : ""} · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small></div>${okBtn(t)}</div>`;
+  const row = (t) => `<div class="task" data-hk="${esc(t.key || "")}"><span class="dot" style="background:${islColor(t.isl.id)};box-shadow:0 0 8px ${islColor(t.isl.id)}"></span><div><span class="tt">${t.clase && t.clase !== "tarea" ? P.ICONO[t.clase] + " " : ""}${esc(t.title)}</span><small><button class="grp" style="display:inline;width:auto;margin:0;font-weight:600;font-size:13px;color:var(--cyan)" data-isl="${esc(t.isl.id)}">${esc(t.isl.name)}</button>${t.hora ? " · " + esc(t.hora) : ""} · #${t.number}${t.blocked ? " · bloqueada" : t.doing ? " · en curso" : ""}</small>${repChip(t)}</div>${okBtn(t)}</div>`;
   let list;
   if (calDay) {
     const l = byDay.get(calDay) || [];
@@ -854,24 +908,32 @@ function renderView() {
     }
     const linkOf = (t) => i.agents.filter((a) => (a.tasks || []).includes(t.key));
     v.innerHTML = `<div class="isl"><h2>${esc(i.name)}</h2><p>${i.grupo && i.grupo !== "Proyectos" ? esc(i.grupo) + " · " : ""}${BIOMES[tipoOf(i)].label} · ${i.repos?.length ? i.repos.map((r) => `<a href="https://github.com/${esc(r)}" target="_blank" rel="noopener">${esc(r.split("/")[1])}</a>`).join(", ") : "sin repositorio"}</p>
-      <div class="tools"><button class="btn ghost" id="zoomme" type="button">${view === "island" ? "Ver toda la bahía" : "Ver de cerca en el mapa"}</button></div>
+      <div class="tools"><button class="btn ghost" id="zoomme" type="button">${view === "island" ? "Ver toda la bahía" : "Ver de cerca"}</button>${i.repos?.length ? `<button class="btn ghost" id="mandar" type="button">🤖 Enviar un agente</button>` : ""}</div>${P.nivelIsla(i.id)}
       <div class="stats"><div><b>${i.tasks.length}</b><span>pendientes</span></div><div><b style="color:var(--red)">${i.tasks.filter((t) => t.blocked).length}</b><span>bloqueos</span></div><div><b style="color:var(--cyan)">${i.agents.length}</b><span>agentes</span></div><div><b style="color:var(--green)">${i.done.length}</b><span>hechas 7d</span></div></div>
-      <h3>Agentes</h3>${i.agents.map((a) => { const t = (a.tasks || []).map((k) => i.tasks.find((x) => x.key === k)).find(Boolean); const sk = skinOf(a); return `<div class="who" data-hk="${esc(t ? t.key : "")}">${skinImg(sk)}<div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${esc(sk.n)} · ${a.kind === "workflow" ? "Workflow en marcha" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}${t ? ` · trabaja en #${t.number} ${esc(t.title)}` : ""}</small></div></div>`; }).join("") || `<p class="empty">Ningún agente activo. Una PR que diga «Closes #12» aparece como un personaje volando sobre la tarea 12.</p>`}
+      <h3>Agentes</h3>${i.agents.map((a) => { const t = (a.tasks || []).map((k) => i.tasks.find((x) => x.key === k)).find(Boolean); const sk = skinOf(a); return `<div class="who" data-hk="${esc(t ? t.key : "")}">${skinImg(sk)}<div><a href="${esc(a.url)}" target="_blank" rel="noopener">${esc(a.title)}</a><small>${esc(sk.n)} · ${a.kind === "workflow" ? "Workflow en marcha" : a.kind === "hilo" ? "Trabajando, aún sin PR" : `PR #${a.number}${a.draft ? " (borrador)" : ""}`} · ${esc(a.by || "")}${t ? ` · trabaja en #${t.number} ${esc(t.title)}` : ""}</small></div></div>`; }).join("") || `<p class="empty">Ningún agente activo. Una PR que diga «Closes #12» aparece como un personaje volando sobre la tarea 12.</p>`}
       <h3>Trabajadores</h3>${i.workers.map((w) => `<div class="who" data-hk="${esc(w.taskKeys?.[0] || "")}"><i style="background:${w.bot ? "#6fdcff" : WCOL[hash(w.login) % WCOL.length]}"></i><div>${w.bot ? "🤖 " : ""}${esc(w.login)}<small>${esc(w.doing.join(" · ") || w.tasks + " tareas")}</small></div></div>`).join("") || `<p class="empty">Nadie asignado. Asigna issues en GitHub para verlos trabajar en la isla.</p>`}
       <h3>Pendientes</h3>${i.tasks.map((t) => taskRow(t, linkOf(t).length ? "🤖 " : "")).join("") || `<p class="empty">Sin tareas.</p>`}
       <h3>Terminadas esta semana</h3>${i.done.map((d) => `<div class="task"><span class="dot ok"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${d.type === "pr" ? "PR " : "#"}${d.number} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada aún.</p>`}</div>`;
+    $("mandar")?.addEventListener("click", () => P.abrirAgente(i.id));
     $("zoomme").addEventListener("click", () => (view === "island" ? goOverview() : focusIsland(i.id, false)));
     bindHover(v);
-  } else {
-    const all = state.islands.flatMap((i) => i.done.map((d) => ({ ...d, isl: i.name }))).sort((a, b) => b.closedAt.localeCompare(a.closedAt));
-    v.innerHTML = all.map((d) => `<div class="task"><span class="dot ok"></span><div><a href="${esc(d.url)}" target="_blank" rel="noopener">${esc(d.title)}</a><small>${esc(d.isl)} · ${ago(d.closedAt)}</small></div></div>`).join("") || `<p class="empty">Nada terminado en los últimos 7 días.</p>`;
-  }
+  } else if (tab === "clases") P.vistaClases(v);
+  else P.vistaRegistro(v);
 }
 
 // ================= HUD =================
+const vencidas = () => (state ? state.islands.reduce((n, i) => n + i.tasks.filter((t) => t.due && daysTo(t.due) < 0).length, 0) : 0);
+function pintarLuz() {
+  $("b-luz").textContent = { auto: "🌗", noche: "🌙", dia: "☀️" }[modoLuz];
+  $("b-luz").title = `Luz: ${{ auto: "automática según la hora", noche: "siempre de noche", dia: "siempre de día" }[modoLuz]}`; $("b-luz").setAttribute("aria-label", $("b-luz").title);
+}
+$("b-luz").addEventListener("click", () => { const l = ["auto", "noche", "dia"]; modoLuz = l[(l.indexOf(modoLuz) + 1) % 3]; store.set("torre.luz", modoLuz); pintarLuz(); toast($("b-luz").title); });
+pintarLuz();
 function renderHud() {
   const T = state.totals || totalsOf(state);
   $("num").textContent = T.open;
+  const nv = vencidas(); $("crest").classList.toggle("off", !nv);
+  $("sigtxt").textContent = nv ? `Señal encendida: ${nv} ${nv === 1 ? "vencida" : "vencidas"}` : "Señal apagada: nada vencido";
   $("goal").textContent = `Objetivo semanal: ${T.done7d} de ${state.weeklyGoal} hechas`;
   $("goalbar").style.width = Math.min(100, (T.done7d / Math.max(1, state.weeklyGoal)) * 100) + "%";
   const dueSoon = state.islands.reduce((n, i) => n + i.tasks.filter((t) => t.due && daysTo(t.due) <= 2).length, 0);
@@ -928,13 +990,16 @@ async function load() {
   mergePending(next);
   prev = state; state = next;
   if (selected && !state.islands.some((i) => i.id === selected)) selected = null;
-  rebuild(); renderHud(); renderView(); renderMissions();
+  rebuild(); renderHud(); if (!P.ocupado()) renderView(); renderMissions();
+  if (!prev || Date.now() - progAt > 110e3) { progAt = Date.now(); P.cargar(); }
   diff(prev, state);
   alertDue();
 }
 $("kf").addEventListener("submit", (e) => { e.preventDefault(); store.set("torre.key", $("kin").value); $("modal").classList.remove("on"); load(); });
 
 // ================= Misiones: tareas y eventos con fecha, como avisos a la derecha del mapa =================
+let progAt = 0;
+let lanzados = [];              // agentes lanzados desde aquí que el servidor aún no devuelve
 let pending = [];               // creadas desde la web que el servidor aún no devuelve (su caché tarda hasta 1 min)
 const fresh = new Set();         // recién creadas: parpadean al aparecer
 let misOpen = store.get("torre.mis") !== "0" && !matchMedia("(max-width:860px)").matches;
@@ -942,7 +1007,7 @@ function addTask(s, m) {
   let isl = s.islands.find((i) => i.id === m.islandId) || s.islands.find((i) => i.name === m.island);
   if (!isl) { isl = { id: m.islandId, name: m.island, tipo: "catedral", grupo: "Agenda", repos: [m.repo], url: "", description: "", tasks: [], agents: [], workers: [], done: [] }; s.islands.push(isl); }
   if (isl.tasks.some((t) => t.key === m.key)) return false;
-  isl.tasks.push({ key: m.key, repo: m.repo, repoName: (m.repo || "").split("/")[1], number: m.number, title: m.title, url: m.url, labels: m.evento ? ["evento"] : [], assignees: [], blocked: false, doing: false, due: m.due, hora: m.hora, evento: m.evento, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+  isl.tasks.push({ key: m.key, repo: m.repo, repoName: (m.repo || "").split("/")[1], number: m.number, title: m.title, url: m.url, clase: m.clase || (m.evento ? "evento" : "tarea"), repetir: m.repetir || null, agente: m.agente || null, labels: m.evento ? ["evento"] : [], assignees: [], blocked: false, doing: false, due: m.due, hora: m.hora, evento: m.evento, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
   return true;
 }
 const closing = new Map();       // completadas desde la web: se ocultan aunque la caché del servidor aún las devuelva
@@ -962,19 +1027,44 @@ async function completeTask(key) {
   const doneItem = { type: "issue", repo, number: t.number, title: t.title, url: t.url, closedAt: new Date().toISOString() };
   isl.tasks = isl.tasks.filter((x) => x !== t); isl.done = [doneItem, ...(isl.done || [])];
   state.totals = totalsOf(state); rebuild(); renderHud(); renderView(); renderMissions(); flare(k);
+  let sig = null;
   try {
+    if (mode === "demo" && t.repetir) { const d = new Date(Math.max(Date.now(), new Date((t.due || todayStr()) + "T12:00:00"))); d.setDate(d.getDate() + ({ semanal: 7, quincenal: 14, mensual: 30 }[t.repetir] || 1)); sig = { ...t, number: t.number + 500, key: `${repo}#${t.number + 500}`, due: ymd(d), island: isl.name, islandId: isl.id }; }
     if (mode !== "demo") {
       const res = await fetch("/api/tareas", { method: "PATCH", headers: { "content-type": "application/json", "x-dashboard-key": store.get("torre.key") || "" }, body: JSON.stringify({ repo, number: t.number }) });
       if (res.status === 401) { undo(); $("modal").classList.add("on"); $("kin").focus(); return; }
       const out = await res.json().catch(() => ({}));
       if (!res.ok || !out.ok) throw new Error(out.error || `error ${res.status}`);
+      sig = out.siguiente;
     }
     announce({ hecha: true, title: t.title, island: isl.name, islandId: isl.id, evento: t.evento });
-  } catch (ex) { undo(); toast(`No se pudo completar «${t.title}»: ${ex.message}`, true); }
+    P.hecha(t, isl);
+    if (sig) {
+      sig.at = Date.now(); if (mode !== "demo") pending.push(sig);
+      if (addTask(state, sig)) { state.totals = totalsOf(state); rebuild(); renderHud(); renderView(); renderMissions(); }
+      toast(`🔁 «${sig.title}» vuelve ${daysTo(sig.due) === 1 ? "mañana" : `el ${fdate(sig.due, { weekday: "long", day: "numeric", month: "short" })}`}`);
+    }
+  } catch (ex) { undo(); window.Sonido.play("error"); toast(`No se pudo completar «${t.title}»: ${ex.message}`, true); }
+}
+function ponerAgente(s, a) {
+  addTask(s, { ...a, title: a.title, agente: { personaje: a.personaje } });
+  const isl = s.islands.find((i) => i.id === a.islandId); if (!isl) return;
+  const t = isl.tasks.find((x) => x.key === a.key); if (t) { t.doing = true; t.agente = { personaje: a.personaje }; }
+  if (!isl.agents.some((x) => (x.tasks || []).includes(a.key))) isl.agents.push({ kind: "hilo", repo: a.repo, number: a.number, title: a.title, url: a.sesion || a.url, by: "claude", bot: true, tasks: [a.key], personaje: a.personaje });
+}
+function agenteLanzado(r, isl) {
+  const a = { ...r, islandId: isl.id, island: isl.name, at: Date.now() };
+  if (mode !== "demo") lanzados.push(a);
+  ponerAgente(state, a); state.totals = totalsOf(state);
+  focusIsland(isl.id); rebuild(); renderHud(); renderView(); renderMissions();
+  const ag = window.Agentes.byName(r.personaje);
+  announce({ ag, rol: `Destinado a ${isl.name}`, partes: [["Me pongo con ello: ", ""], [r.title, "q"], [". Estaré en la isla hasta abrir la PR.", ""]], island: isl.name });
 }
 function mergePending(s) {
   pending = pending.filter((m) => Date.now() - m.at < 5 * 60e3 && !s.islands.some((i) => i.tasks.some((t) => t.key === m.key)));
   for (const m of pending) addTask(s, m);
+  lanzados = lanzados.filter((a) => Date.now() - a.at < 5 * 60e3 && !s.islands.some((i) => i.agents.some((x) => (x.tasks || []).includes(a.key))));
+  for (const a of lanzados) ponerAgente(s, a);
   dropClosed(s);
   s.totals = totalsOf(s);
 }
@@ -997,7 +1087,7 @@ function renderMissions() {
   $("mis-list").innerHTML = shown.map((t) => {
     const n = daysTo(t.due), c = islColor(t.isl.id);
     return `<button type="button" class="mc ${n < 0 ? "late" : n <= 1 ? "urg" : ""} ${fresh.has(t.key) ? "new" : ""}" style="--c:${c}" data-mk="${esc(t.key)}" data-mi="${esc(t.isl.id)}">
-      <small><i>${t.evento ? "📅 EVENTO" : "⚑ TAREA"}</i> · ${esc(t.isl.name)}</small><b>${esc(t.title)}</b><span class="w">${esc(whenTxt(t))}</span><span class="mc-ok" role="button" tabindex="0" data-ok="${esc(t.key)}" title="Completar" aria-label="Completar ${esc(t.title)}">✓</span></button>`;
+      <small><i>${P.ICONO[t.clase] || "⚑"} ${(t.clase || "tarea").toUpperCase()}${t.repetir ? " 🔁" : ""}</i> · ${esc(t.isl.name)}</small><b>${esc(t.title)}</b><span class="w">${esc(whenTxt(t))}</span><span class="mc-ok" role="button" tabindex="0" data-ok="${esc(t.key)}" title="Completar" aria-label="Completar ${esc(t.title)}">✓</span></button>`;
   }).join("") + (all.length > shown.length ? `<button type="button" class="mc more" id="mis-more">+${all.length - shown.length} más en el calendario</button>` : "")
     + (all.length ? "" : `<p class="mis-empty">Sin misiones en las próximas 2 semanas.<br>Pulsa ＋ para crear una.</p>`);
   $("mis-list").querySelectorAll("[data-mk]").forEach((b) => {
@@ -1025,15 +1115,16 @@ $("mis-min").addEventListener("click", () => { misOpen = !misOpen; store.set("to
 $("mis-add").addEventListener("click", () => openMission());
 
 // ---------- Formulario de nueva misión ----------
-function openMission(date) {
+function openMission(date, { tipo = "tarea", isla } = {}) {
   if (!state) return;
   const f = $("mf"), sel = f.isla;
   const grupos = [...new Set(state.islands.map((i) => i.grupo || "Proyectos"))].sort((a, b) => (b === "Agenda") - (a === "Agenda"));
   sel.innerHTML = grupos.map((g) => `<optgroup label="${esc(g)}">${state.islands.filter((i) => (i.grupo || "Proyectos") === g && i.repos?.length).map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("")}</optgroup>`).join("");
   const agenda = state.islands.find((i) => i.grupo === "Agenda");
-  f.reset(); f.tipo.value = "tarea";
+  f.reset(); f.tipo.value = tipo;
   f.fecha.value = date || calDay || todayStr();
   sel.value = (view === "island" && selected) ? selected : agenda ? agenda.id : (selected || sel.options[0]?.value || "");
+  if (isla) sel.value = isla;
   $("mf-err").textContent = "";
   $("mmodal").classList.add("on");
   setTimeout(() => f.titulo.focus(), 30);
@@ -1046,14 +1137,14 @@ $("mf").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = e.target, btn = $("mf-ok"), err = $("mf-err");
   const isl = state.islands.find((i) => i.id === f.isla.value);
-  const body = { titulo: f.titulo.value.trim(), fecha: f.fecha.value, hora: f.hora.value, tipo: f.tipo.value, isla: isl ? isl.name : "", nota: f.nota.value.trim() };
+  const body = { titulo: f.titulo.value.trim(), fecha: f.fecha.value, hora: f.hora.value, tipo: f.tipo.value, repetir: f.repetir.value, isla: isl ? isl.name : "", nota: f.nota.value.trim() };
   if (!body.titulo || !body.fecha) { err.textContent = "Pon un título y una fecha."; return; }
   btn.disabled = true; btn.textContent = "Creando…"; err.textContent = "";
   try {
     let m;
     if (mode === "demo") {
       const n = 100 + Math.floor(Math.random() * 900);
-      m = { key: `${isl.repos[0]}#${n}`, repo: isl.repos[0], number: n, title: body.titulo, url: "#", due: body.fecha, hora: body.hora || null, evento: body.tipo === "evento", island: isl.name, islandId: isl.id };
+      m = { key: `${isl.repos[0]}#${n}`, repo: isl.repos[0], number: n, title: body.titulo, url: "#", due: body.fecha, hora: body.hora || null, evento: ["evento", "examen"].includes(body.tipo), clase: body.tipo, repetir: body.repetir || null, island: isl.name, islandId: isl.id };
     } else {
       const res = await fetch("/api/tareas", { method: "POST", headers: { "content-type": "application/json", "x-dashboard-key": store.get("torre.key") || "" }, body: JSON.stringify(body) });
       if (res.status === 401) { closeMission(); $("modal").classList.add("on"); $("kin").focus(); return; }
@@ -1069,10 +1160,10 @@ $("mf").addEventListener("submit", async (e) => {
     closeMission();
     if (added) rebuild();
     renderHud(); renderView(); renderMissions();
-    announce(m);
+    announce(m); window.Sonido.play("crear");
     const k = state.islands.findIndex((i) => i.id === m.islandId); if (k >= 0) flare(k);
   } catch (ex) {
-    err.textContent = "No se pudo crear: " + ex.message;
+    err.textContent = "No se pudo crear: " + ex.message; window.Sonido.play("error");
   } finally { btn.disabled = false; btn.textContent = "Crear misión"; }
 });
 
@@ -1092,21 +1183,22 @@ function dlgNext() {
   clearTimeout(dlgTimer); clearInterval(dlgTyping); cancelAnimationFrame(dlgRaf);
   const m = dlgQ.shift(), box = $("dlg");
   if (!m) { dlgCur = null; box.hidden = true; return; }
-  const AG = window.Agentes.list, ag = m.hecha ? AG[Math.floor(Math.random() * AG.length)] : AG[hash(m.islandId || m.island) % AG.length];
+  const AG = window.Agentes.list, ag = m.ag ? m.ag : m.hecha ? AG[Math.floor(Math.random() * AG.length)] : AG[hash(m.islandId || m.island) % AG.length];
   dlgCur = { m, ag };
   box.classList.remove("out"); box.hidden = true; void box.offsetWidth; box.hidden = false;
   box.style.setProperty("--c", ag.c);
-  $("dlg-n").textContent = ag.name.toUpperCase(); $("dlg-r").textContent = m.hecha ? `Misión cumplida · ${m.island}` : `Agente de ${m.island}`;
+  $("dlg-n").textContent = ag.name.toUpperCase(); $("dlg-r").textContent = m.rol ? m.rol : m.hecha ? `Misión cumplida · ${m.island}` : `Agente de ${m.island}`;
   $("dlg-q").textContent = dlgQ.length ? `+${dlgQ.length}` : "";
-  const parts = m.hecha
+  const NOMBRE = { evento: "Evento", examen: "Examen", entrega: "Entrega" };
+  const parts = m.partes ? m.partes : m.hecha
     ? [[ag.hecha + " ", ""], [m.title, "q"], [` en ${m.island}: completada. ${ag.hechaTail}`, ""]]
-    : [[ag.intro + " " + (m.evento ? "Evento" : "Tarea") + " ", ""], [m.title, "q"], [` en ${m.island}, ${whenTxt(m).toLowerCase()}. ${ag.tail}`, ""]];
+    : [[ag.intro + " " + (NOMBRE[m.clase] || (m.evento ? "Evento" : "Tarea")) + " ", ""], [m.title, "q"], [` en ${m.island}, ${whenTxt(m).toLowerCase()}. ${ag.tail}`, ""]];
   const p = $("dlg-t"); p.innerHTML = "";
   const spans = parts.map(([txt, tag]) => { const el = document.createElement(tag || "span"); p.appendChild(el); return [el, txt]; });
   const total = parts.reduce((n, [t]) => n + t.length, 0); let i = 0;
   const show = (n) => { let left = n; for (const [el, txt] of spans) { el.textContent = txt.slice(0, Math.max(0, left)); left -= txt.length; } };
   const done = () => { clearInterval(dlgTyping); dlgTyping = 0; show(total); dlgTimer = setTimeout(dlgClose, dlgQ.length ? 2500 : 6000); };
-  if (reduce) done(); else dlgTyping = setInterval(() => { i += 2; show(i); if (i >= total) done(); }, 28);
+  if (reduce) done(); else dlgTyping = setInterval(() => { i += 2; show(i); if (i % 6 === 0) window.Sonido.play("voz"); if (i >= total) done(); }, 28);
   dlgCur.finish = done;
   dlgRaf = requestAnimationFrame(dlgLoop);
 }
@@ -1121,6 +1213,11 @@ $("dlg-box").addEventListener("click", dlgClick);
 $("dlg-cv").addEventListener("click", dlgClick);
 document.addEventListener("keydown", (e) => { if (dlgCur && (e.key === "Escape" || e.key === "Enter") && !$("mmodal").classList.contains("on")) { e.preventDefault(); dlgClick(); } });
 
+const P = window.Paneles({
+  $, esc, store, reduce, hash, ymd, todayStr, daysTo, fdate, islColor, toast, okBtn, bindHover, openMission, setTab, agenteLanzado,
+  renderView: () => renderView(), pedirClave: () => { $("modal").classList.add("on"); $("kin").focus(); },
+  get state() { return state; }, get mode() { return mode; }, get tab() { return tab; }, get selected() { return selected; },
+});
 towerGfx = buildTower();
 new ResizeObserver(() => resize()).observe(main);
 resize(); renderView(); load();

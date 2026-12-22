@@ -22,7 +22,7 @@ aside{background:linear-gradient(180deg,var(--panel),#091523);border-right:1px s
 .brand h1{margin:0;font:700 21px/1.1 "Chakra Petch";letter-spacing:.02em}
 .brand p{margin:2px 0 0;color:var(--dim);font-size:13px}
 .tabs{display:flex;gap:3px;padding:10px 10px 0}
-.tabs button{flex:1;background:none;border:1px solid transparent;border-bottom:none;padding:10px 4px;border-radius:8px 8px 0 0;color:var(--dim);cursor:pointer;min-height:44px;font-weight:600;font-size:14px}
+.tabs button{flex:1 1 auto;background:none;border:1px solid transparent;border-bottom:none;padding:10px 5px;border-radius:8px 8px 0 0;color:var(--dim);cursor:pointer;min-height:44px;font-weight:600;font-size:14px}
 .tabs button[aria-selected=true]{background:var(--panel2);border-color:var(--line);color:var(--ink)}
 .tabs button:focus-visible,.chip:focus-visible,.btn:focus-visible,.cal button:focus-visible,.mapbtn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .view{flex:1;overflow:auto;background:var(--panel2);border-top:1px solid var(--line);padding:14px 14px 20px}
@@ -96,7 +96,7 @@ canvas.drag{cursor:grabbing}
 @keyframes flick{0%,100%{opacity:1}46%{opacity:1}47%{opacity:.82}48%{opacity:1}72%{opacity:.94}}
 .crest .n{font:700 34px/1 "Chakra Petch";color:#f2fbff;text-shadow:0 0 16px rgba(111,220,255,.9);margin-top:-4px}
 .crest .l{font:10px/1.6 "Silkscreen",monospace;color:#bfe9ff}
-.goal{font-size:12px;color:var(--dim)}
+.goal{font-size:12px;color:#b9cfde;text-shadow:0 1px 4px #000}
 .bar{height:5px;background:#12314b;border-radius:3px;overflow:hidden;margin:3px auto 0;width:70%}
 .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cyan2),var(--cyan));box-shadow:0 0 8px var(--cyan)}
 .zoomed .crest{opacity:0}
@@ -127,7 +127,7 @@ canvas.drag{cursor:grabbing}
 .toast div{background:rgba(9,25,42,.94);border:1px solid var(--line);border-left:3px solid var(--green);padding:8px 12px;border-radius:6px;font-size:14px;animation:in .3s ease-out}
 .toast div.b{border-left-color:var(--red)}
 @keyframes in{from{opacity:0;transform:translateY(-6px)}}
-.note{position:absolute;left:12px;bottom:58px;font-size:12px;color:var(--amber);background:rgba(9,25,42,.85);padding:4px 8px;border-radius:6px;border:1px solid #4a3a1a;max-width:46%}
+.note{position:absolute;left:62px;bottom:58px;font-size:12px;color:var(--amber);background:rgba(9,25,42,.85);padding:4px 8px;border-radius:6px;border:1px solid #4a3a1a;max-width:46%}
 .hint{position:absolute;right:62px;bottom:62px;font:10px/1.4 "Silkscreen",monospace;color:var(--dim);pointer-events:none;text-align:right}
 .modal{position:fixed;inset:0;background:rgba(3,8,14,.75);display:none;place-items:center;z-index:9}
 .modal.on{display:grid}
@@ -176,6 +176,55 @@ canvas.drag{cursor:grabbing}
 .mf .seg input:focus-visible+span{outline:2px solid var(--cyan);outline-offset:2px}
 .mf .acts{display:flex;gap:8px;justify-content:flex-end}
 #mf-err{color:var(--red);font-size:13px;min-height:1em;margin:0 0 8px}
+.mf .seg.cuatro{display:grid;grid-template-columns:repeat(4,1fr)}.mf .seg.cuatro span{padding:9px 2px;font-size:14px}
+.mf .row.dos{grid-template-columns:1fr 1fr}
+.mf input:not([type=radio]){width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#081422;font-size:16px;margin-bottom:12px}
+.err{color:var(--red);font-size:13px;min-height:1em;margin:0 0 8px}
+.due.rep{border:none;cursor:pointer;font:inherit;font-size:12px;min-height:24px;background:#153a33;color:#a9f0d6}.due.rep.seguro{background:#47360f;color:#ffe0a0}
+/* Nivel y racha */
+.xp{display:flex;align-items:center;gap:9px;width:100%;padding:9px 18px;background:#0a1828;border:none;border-bottom:1px solid var(--line);cursor:pointer;font-size:13px;text-align:left}
+.xp:hover{background:#0d2036}.xp b{color:var(--amber);white-space:nowrap}.xp small{color:var(--dim)}.xp[hidden]{display:none}
+.xp:focus-visible,.ctl .mapbtn:focus-visible,.caras button:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+.xpb{flex:1;height:7px;background:#12314b;border-radius:2px;overflow:hidden;display:block}.xpb i{display:block;height:100%;background:var(--amber);transition:width .6s}
+.racha{opacity:.55;white-space:nowrap;font-weight:600}.racha.on{opacity:1}
+.nvl{display:flex;align-items:center;gap:9px;margin:0 0 12px;font-size:13px}.nvl b{color:var(--amber)}.nvl small{color:var(--dim)}
+.stats.tres{grid-template-columns:repeat(3,minmax(0,1fr))}
+.sem{display:grid;grid-template-columns:minmax(0,1fr);gap:4px;padding:9px 10px;background:#0b1c2d;border-radius:8px;margin-bottom:5px}.sem b{font-weight:600}.sem small{color:var(--dim);font-size:13px}
+.sem.nv{grid-template-columns:26px minmax(0,1fr) auto;align-items:center;column-gap:9px}.sem.nv img{width:26px;height:26px;border-radius:4px}.sem.nv em{font-style:normal;font-weight:600;color:var(--amber)}.sem.nv .xpb,.sem.nv small{grid-column:2/4}
+/* Línea de tiempo */
+.day-h small{float:right;font-weight:500;font-size:12px;color:var(--dim)}
+.tl{list-style:none;margin:0;padding:0}.tl li{display:grid;grid-template-columns:42px minmax(0,1fr);gap:10px}
+.tl time{font-size:12px;color:var(--dim);padding-top:7px;text-align:right}.tl div{border-left:2px solid var(--line);padding:5px 0 7px 12px}.tl .hecha div{border-left-color:var(--green)}
+.tl a,.tl .tt{color:var(--ink);overflow-wrap:anywhere}.tl small{display:block;color:var(--dim);font-size:13px}
+/* Clases */
+.prox{background:#0b1c2d;border:1px solid var(--cyan2);border-radius:8px;padding:10px 12px;margin-bottom:12px}.prox small,.prox span{display:block;color:var(--dim);font-size:13px}.prox b{font-size:17px}
+.asig{margin-bottom:10px}.asig .grp{margin:8px 0 5px}.asig .empty{padding:2px 0 6px 18px;margin:0;font-size:13px}
+.ex{display:grid;grid-template-columns:62px minmax(0,1fr) auto;gap:10px;align-items:center;background:#0b1c2d;border-radius:8px;padding:8px 10px;margin-bottom:5px}.ex .tt{display:block;overflow-wrap:anywhere}.ex small{color:var(--dim);font-size:13px}
+.cd{text-align:center;font-size:11px;color:var(--dim);line-height:1.15}.cd b{display:block;font:700 26px/1 "Chakra Petch";color:var(--ink)}.cd.soon b{color:var(--amber)}.cd.urg b,.cd.late b{color:var(--red)}
+.hor{display:grid;grid-template-columns:20px repeat(var(--n),minmax(0,1fr));gap:3px;margin-bottom:10px}.hor>b{text-align:center;font-size:12px;color:var(--dim)}.hor>b.hoy{color:var(--cyan)}
+.hor .hh span{display:block;height:var(--a);font-size:11px;line-height:1;color:var(--dim);text-align:right;padding-right:2px}
+.hor .col{position:relative;height:var(--h);background:repeating-linear-gradient(#0b1c2d 0 calc(var(--a) - 1px),#163049 calc(var(--a) - 1px) var(--a));border-radius:4px}
+.cl{position:absolute;left:1px;right:1px;overflow:hidden;border-radius:4px;padding:3px 4px;font-size:11px;line-height:1.15;color:#06121e;background:var(--c)}.cl b{display:block;font-weight:600;overflow-wrap:anywhere;hyphens:auto}.cl small{font-size:11px}
+.pausa{color:var(--amber);font-size:13px;margin:0 0 8px}.hedit{margin-top:12px}.hedit form{margin-top:12px}.ok-btn.del{border-color:rgba(255,90,78,.55);background:rgba(255,90,78,.08);color:var(--red)}
+/* Controles, chat y agentes */
+.ctl{position:absolute;left:12px;bottom:58px;display:flex;flex-direction:column;gap:4px;z-index:2}.ctl .mapbtn[aria-pressed=true]{border-color:var(--cyan)}.ctl .no{opacity:.45}
+.chat{position:absolute;left:62px;bottom:58px;width:min(350px,calc(100% - 74px));height:min(470px,calc(100% - 140px));z-index:5;display:flex;flex-direction:column;background:rgba(9,25,42,.97);border:1px solid var(--c);border-radius:10px;overflow:hidden}
+.chat[hidden]{display:none}.chat header{display:flex;align-items:center;gap:8px;padding:8px 8px 6px 14px}.chat header b{flex:1;color:var(--c);font-size:16px}
+.caras{display:flex;gap:6px}.caras button{flex:1;max-width:52px;padding:2px;background:#081422;border:2px solid transparent;border-radius:8px;cursor:pointer;opacity:.55}.caras button[aria-pressed=true]{border-color:var(--c);opacity:1}.caras button:hover{opacity:1}.caras img{display:block;width:100%;aspect-ratio:1;border-radius:5px}
+.chat .caras{padding:0 12px 8px;border-bottom:1px solid var(--line)}
+#chat-l{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:8px}#chat-l .empty{margin:0}
+.msg{display:flex;gap:8px;align-items:flex-end;max-width:92%}.msg p{margin:0;padding:8px 11px;border-radius:10px;background:#12304a;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px}.msg.yo{align-self:flex-end}.msg.yo p{background:#1d5677}.msg img{width:28px;height:28px;border-radius:6px;flex:none}.msg.agente p{border:1px solid var(--c)}
+.pens{animation:blinkD 1s steps(2) infinite}
+#chat-f{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line)}#chat-i{flex:1;resize:none;height:44px;border-radius:8px;border:1px solid var(--line);background:#081422;color:var(--ink);font:inherit;font-size:16px;padding:9px 10px}#chat-e{margin:0 12px}#chat-e:empty{display:none}
+.mf .caras{margin-bottom:12px}.aviso{border:1px solid #6a5220;background:#2b2210;color:#ffe0a0;border-radius:8px;padding:9px 11px;font-size:13px}.modal .aviso{color:#ffe0a0}
+/* Batseñal apagada y celebración */
+.crest svg{transition:opacity .8s,filter .8s}.crest.off svg{opacity:.13;filter:grayscale(1)}.crest.off .sig{animation:none}
+#sigtxt{white-space:nowrap;font-size:12px;color:var(--amber);text-shadow:0 1px 4px #000;margin-top:3px}.crest.off #sigtxt{color:#a9c1d3}
+.cel{position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;display:flex;align-items:flex-end;gap:14px;width:max-content;max-width:92%;padding:16px 26px 0 14px;background:rgba(7,20,34,.95);border:2px solid var(--c);border-radius:8px;animation:celIn .5s cubic-bezier(.2,.9,.3,1.3) both}
+.cel[hidden]{display:none}.cel img{width:120px;display:block}.cel div{padding-bottom:18px}.cel small{font:12px/1.4 "Silkscreen",monospace;color:var(--c)}.cel b{display:block;font-size:20px;line-height:1.2}.cel strong{display:block;font-size:38px;line-height:1.1;color:var(--amber)}.cel span{font-size:13px;color:var(--dim)}
+@keyframes celIn{from{opacity:0;transform:translate(-50%,-50%) scale(.7)}}
+#confeti{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:7}#confeti i{position:absolute;top:40%;animation:conf 1.8s ease-in both}
+@keyframes conf{0%{transform:none;opacity:1}25%{transform:translate(calc(var(--x)*.4),var(--u)) rotate(200deg)}100%{transform:translate(var(--x),var(--y)) rotate(720deg);opacity:0}}
 /* Diálogo de confirmación: un agente anuncia la misión, como en un juego */
 .dlg{position:absolute;inset:auto 0 0 0;height:100%;z-index:6;pointer-events:none}
 .dlg[hidden]{display:none}
@@ -214,9 +263,13 @@ canvas.drag{cursor:grabbing}
   .g{padding:5px 8px}.g.hide{display:none}
   .hint{display:none}
   .note{max-width:none;right:62px}
-  .back{top:auto;bottom:58px}
+  .back{top:auto;bottom:58px;left:62px}
+  .chat{height:min(420px,calc(100% - 130px))}
+  .crest #sigtxt{font-size:11px}
+  .tabs button{font-size:13px}
+  .cel img{width:84px}.cel strong{font-size:30px}
 }
-@media(prefers-reduced-motion:reduce){.toast div,.crest .sig,.mc,.dlg-pt,.dlg-box,.dlg-more{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.toast div,.crest .sig,.mc,.dlg-pt,.dlg-box,.dlg-more,.cel,.pens{animation:none!important}}
 </style>
 </head>
 <body>
@@ -226,9 +279,11 @@ canvas.drag{cursor:grabbing}
       <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M20 2l3 9h-6zM16 11h8l2 27H14z" fill="#16324c" stroke="#6fdcff" stroke-width="1.2"/><path d="M20 6L6 0l10 14zM20 6l14-6-10 14z" fill="#ffe9a0" opacity=".4"/><rect x="18.5" y="16" width="3" height="3" fill="#ffc35c"/><rect x="18.5" y="23" width="3" height="3" fill="#ffc35c" opacity=".6"/></svg>
       <div><h1>Torre de control</h1><p id="sub">Conectando con la bahía…</p></div>
     </div>
+    <button class="xp" id="xp" type="button" aria-label="Nivel, puntos y racha" hidden></button>
     <div class="tabs" role="tablist">
       <button role="tab" id="t-tareas" aria-selected="true">Tareas</button>
       <button role="tab" id="t-calendario" aria-selected="false">Calendario</button>
+      <button role="tab" id="t-clases" aria-selected="false">Clases</button>
       <button role="tab" id="t-isla" aria-selected="false">Isla</button>
       <button role="tab" id="t-registro" aria-selected="false">Registro</button>
     </div>
@@ -260,10 +315,25 @@ canvas.drag{cursor:grabbing}
       </svg>
       <div class="n" id="num">–</div>
       <div class="l">Tareas pendientes</div>
+      <div id="sigtxt"></div>
       <div class="goal" id="goal">Objetivo semanal</div>
       <div class="bar"><i id="goalbar" style="width:0"></i></div>
     </div>
     <button class="back" id="back" type="button">← Bahía <span id="backname"></span></button>
+    <div class="ctl">
+      <button class="mapbtn" id="b-chat" type="button" aria-label="Chat con los agentes" title="Chat con los agentes" aria-pressed="false">💬</button>
+      <button class="mapbtn" id="b-agente" type="button" aria-label="Lanzar un agente" title="Lanzar un agente">🤖</button>
+      <button class="mapbtn" id="b-luz" type="button">🌗</button>
+      <button class="mapbtn" id="b-mus" type="button" aria-label="Música ambiental">♫</button>
+      <button class="mapbtn" id="b-mudo" type="button" aria-label="Silenciar todo">🔊</button>
+    </div>
+    <section class="chat" id="chat" aria-label="Chat con los agentes" hidden>
+      <header><b id="chat-n"></b><button class="mapbtn" id="chat-x" type="button" aria-label="Cerrar chat">✕</button></header>
+      <div class="caras" id="chat-c" role="group" aria-label="Elige personaje"></div>
+      <div id="chat-l" role="log" aria-live="polite"></div>
+      <p class="err" id="chat-e" role="alert"></p>
+      <form id="chat-f"><textarea id="chat-i" maxlength="4000" aria-label="Mensaje" placeholder="Escribe un mensaje"></textarea><button class="btn" id="chat-b" type="submit">Enviar</button></form>
+    </section>
     <div class="zb">
       <button class="mapbtn" id="zin" type="button" aria-label="Acercar">+</button>
       <button class="mapbtn" id="zout" type="button" aria-label="Alejar">−</button>
@@ -283,6 +353,8 @@ canvas.drag{cursor:grabbing}
     </section>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <div class="note" id="note" hidden></div>
+    <div id="confeti" aria-hidden="true"></div>
+    <div class="cel" id="cel" role="status" hidden></div>
     <div class="dlg" id="dlg" hidden role="dialog" aria-live="polite" aria-label="Confirmación de misión">
       <canvas class="dlg-pt" id="dlg-cv" width="540" height="480" aria-hidden="true"></canvas>
       <div class="dlg-box" id="dlg-box"><div class="dlg-name"><b id="dlg-n"></b><span id="dlg-r"></span></div><p id="dlg-t"></p><i class="dlg-more" aria-hidden="true">▼</i><span id="dlg-q"></span></div>
@@ -300,15 +372,19 @@ canvas.drag{cursor:grabbing}
   <h2>Nueva misión</h2>
   <p>Se guarda como issue en el repo de la isla y aparece en el calendario y en Misiones.</p>
   <label for="mf-t">Título</label>
-  <input id="mf-t" name="titulo" maxlength="200" required placeholder="Ej.: Entregar práctica de subredes">
-  <div class="seg" role="radiogroup" aria-label="Tipo">
+  <input id="mf-t" name="titulo" maxlength="200" required placeholder="Ej.: Entregar la práctica 2">
+  <div class="seg cuatro" role="radiogroup" aria-label="Tipo">
     <label><input type="radio" name="tipo" value="tarea" checked><span>⚑ Tarea</span></label>
     <label><input type="radio" name="tipo" value="evento"><span>📅 Evento</span></label>
+    <label><input type="radio" name="tipo" value="entrega"><span>📦 Entrega</span></label>
+    <label><input type="radio" name="tipo" value="examen"><span>🎓 Examen</span></label>
   </div>
   <div class="row">
     <div><label for="mf-f">Fecha</label><input id="mf-f" name="fecha" type="date" required></div>
     <div><label for="mf-h">Hora (opcional)</label><input id="mf-h" name="hora" type="time"></div>
   </div>
+  <label for="mf-r">Repetir</label>
+  <select id="mf-r" name="repetir"><option value="">No se repite</option><option value="diaria">Cada día</option><option value="laborables">De lunes a viernes</option><option value="semanal">Cada semana</option><option value="quincenal">Cada dos semanas</option><option value="mensual">Cada mes</option></select>
   <label for="mf-i">Isla</label>
   <select id="mf-i" name="isla"></select>
   <label for="mf-n">Nota (opcional)</label>
@@ -317,7 +393,22 @@ canvas.drag{cursor:grabbing}
   <div class="acts"><button class="btn ghost" type="button" id="mf-cancel">Cancelar</button><button class="btn" type="submit" id="mf-ok">Crear misión</button></div>
 </form></div>
 
+<div class="modal" id="amodal"><form id="af" class="mf" autocomplete="off">
+  <h2>Lanzar un agente</h2>
+  <p>Claude Code trabaja en el repo de la isla y abre una PR. Mientras tanto verás a su personaje en ella. El encargo se guarda como issue: si el repo es público, cualquiera puede leerlo.</p>
+  <p class="aviso" id="af-aviso" hidden>Aún no está conectado con Claude Code. Los pasos están en el README, en «Agentes de verdad».</p>
+  <label for="af-i">Isla</label><select id="af-i" name="isla"></select>
+  <label for="af-t">Tarea</label><select id="af-t" name="tarea"></select>
+  <div id="af-nt"><label for="af-ti">Título</label><input id="af-ti" name="titulo" maxlength="200" placeholder="Ej.: Añadir modo oscuro"></div>
+  <label for="af-n">Instrucciones</label><textarea id="af-n" name="encargo" maxlength="8000" placeholder="Qué debe hacer y cómo sabrás que está bien"></textarea>
+  <label>Personaje</label><div class="caras" id="af-c" role="group" aria-label="Personaje"></div>
+  <p class="err" id="af-e" role="alert"></p>
+  <div class="acts"><button class="btn ghost" type="button" id="af-x">Cancelar</button><button class="btn" type="submit" id="af-ok">Lanzar agente</button></div>
+</form></div>
+
 <script src="agentes.js"></script>
+<script src="sonido.js"></script>
+<script src="paneles.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

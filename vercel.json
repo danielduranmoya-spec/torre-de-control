@@ -1,1 +1,63 @@
-{"functions":{"api/state.js":{"maxDuration":30,"includeFiles":"islas.json"},"api/telegram.js":{"maxDuration":60,"includeFiles":"islas.json"},"api/setup.js":{"maxDuration":60,"includeFiles":"islas.json"},"api/recordatorio.js":{"maxDuration":60,"includeFiles":"islas.json"},"api/github-webhook.js":{"includeFiles":"islas.json"},"api/tareas.js":{"maxDuration":30,"includeFiles":"islas.json"}},"crons":[{"path":"/api/recordatorio","schedule":"0 7 * * *"}]}
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/state.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
+    },
+    "api/telegram.js": {
+      "maxDuration": 60,
+      "includeFiles": "islas.json"
+    },
+    "api/setup.js": {
+      "maxDuration": 60,
+      "includeFiles": "islas.json"
+    },
+    "api/recordatorio.js": {
+      "maxDuration": 60,
+      "includeFiles": "islas.json"
+    },
+    "api/github-webhook.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
+    },
+    "api/tareas.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
+    },
+    "api/progreso.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
+    },
+    "api/horario.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
+    },
+    "api/avisos.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
+    },
+    "api/chat.js": {
+      "maxDuration": 60,
+      "includeFiles": "islas.json"
+    },
+    "api/agentes.js": {
+      "maxDuration": 60,
+      "includeFiles": "islas.json"
+    }
+  },
+  "schedules": {
+    "resumen-diario": {
+      "schedule": "0 8 * * *",
+      "timezone": "Europe/Madrid",
+      "path": "/api/recordatorio",
+      "requestMethod": "GET"
+    },
+    "avisos-de-clase": {
+      "schedule": "*/15 7-21 * * 1-6",
+      "timezone": "Europe/Madrid",
+      "path": "/api/avisos",
+      "requestMethod": "GET"
+    }
+  }
+}

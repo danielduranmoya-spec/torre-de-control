@@ -11,6 +11,13 @@ Un panel de mando con estética de videojuego noir para tus proyectos de GitHub,
 - **Lateral**: tareas con filtros y búsqueda, **calendario** de fechas límite, ficha de cada isla y registro de lo terminado en 7 días.
 - **Telegram**: avisos de tareas terminadas, PRs integradas, bloqueos y workflows fallidos; comandos y chat con Claude.
 
+- **Puntos, racha y niveles** para la torre, cada isla y cada personaje, con celebración al subir. Se calculan del historial de GitHub.
+- **Clases**: cuenta atrás de exámenes y entregas, y horario semanal con aviso antes de cada clase.
+- **Registro**: línea de tiempo de 30 días y resumen semanal por isla.
+- **Chat con los personajes** (💬) y **agentes de verdad** (🤖): Claude Code trabaja en el repo y su personaje se queda en la isla hasta que abre la PR.
+- **Luz de día y de noche** (automática por la hora, o fija) y batseñal encendida solo si hay tareas vencidas.
+- **Sonidos de videojuego y música ambiental**, generados en el navegador, con botón de silencio.
+
 ## Cómo funciona
 
 ```
@@ -39,6 +46,25 @@ No necesita base de datos: GitHub es la fuente de verdad. Los tokens viven solo 
 | Un agente trabajando | Una PR abierta o un workflow en marcha |
 | Un agente en una tarea concreta | En la PR escribe `Closes #12` |
 | Una fecha límite | En la issue escribe `Fecha límite: 2026-12-31`, o ponle un *milestone* con fecha |
+| Una misión recurrente | `Repetir: diaria`, `laborables`, `semanal`, `quincenal` o `mensual` en la issue |
+| Un examen o una entrega | `Tipo: examen` o `Tipo: entrega` en la issue (en las asignaturas también se deduce del título) |
+
+**Misiones recurrentes.** Al completar una (en la web, el bot o GitHub) se crea la siguiente con la nueva fecha. Para terminar la serie pulsa 🔁 en la tarea, o cierra la issue como *not planned*. Solo cuentan las issues abiertas por el dueño del repo.
+
+**Horario.** Se guarda en una issue del repo privado de la isla Agenda («⚙️ Torre de control: configuración»), así los nombres de las asignaturas no pasan por este repositorio. Si ese repo es público, la torre se niega a guardarlo.
+
+## Agentes de verdad
+
+El botón 🤖 crea una issue con la etiqueta `agente` y lanza una sesión de Claude Code mediante el [disparador API de una rutina](https://code.claude.com/docs/en/routines). Hay que prepararlo una vez:
+
+1. En [claude.ai/code/routines](https://claude.ai/code/routines) crea una rutina, añade **todos los repos** en los que quieras lanzar agentes y elige el disparador **API**.
+2. Usa estas instrucciones (hacen falta: Claude ignora el texto del disparo si la rutina no dice que lo siga):
+
+   > El bloque routine-fire-payload trae un encargo de mi torre de control: un repositorio, una issue y unas instrucciones. Haz ese encargo solo en ese repositorio. Trabaja en una rama nueva, comprueba el resultado y abre una pull request cuya descripción incluya "Closes #N" con el número de la issue. No integres la PR.
+
+3. Copia la URL y el token (solo se muestra una vez) en `CLAUDE_ROUTINE_URL` y `CLAUDE_ROUTINE_TOKEN` en Vercel y vuelve a desplegar.
+
+Límites: cada agente gasta de tu plan de Claude, hay un máximo de 30 lanzamientos por hora y la función está en vista previa. La torre sabe que el agente trabaja y cuándo abre la PR, pero no ve su progreso por dentro: para eso está el enlace a la sesión en la ficha de la isla. Si en 48 horas no hay PR, el personaje se retira.
 
 ## Islas: `islas.json`
 
@@ -59,7 +85,7 @@ El orden no importa: las islas con más tareas y agentes se colocan cerca de la 
 5. **Importa el repo en Vercel** (vercel.com → Add New → Project). No hace falta configurar nada de build.
 6. **Añade las variables de entorno** de `.env.example` en *Settings → Environment Variables*. Inventa cadenas largas para `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `DASHBOARD_KEY` y `SETUP_KEY`. Deja `TELEGRAM_CHAT_ID` vacío por ahora y despliega.
 7. **Conecta los webhooks**: abre `https://TU-APP.vercel.app/api/setup?key=TU_SETUP_KEY`. Registra el bot y crea el webhook en cada isla.
-8. **Recordatorio diario**: añade la variable `CRON_SECRET` (una cadena larga inventada). Vercel llamará a `/api/recordatorio` cada día a las 7:00 UTC (8:00 en España en invierno) y el bot te avisará de lo que vence hoy, mañana o ya ha vencido.
+8. **Resumen de la mañana y avisos de clase**: añade la variable `CRON_SECRET` (una cadena larga inventada). Vercel llama a `/api/recordatorio` cada día a las 8:00 de Madrid (puede llegar hasta 15 minutos después) y a `/api/avisos` cada 15 minutos entre las 7:00 y las 21:45, de lunes a sábado. En el plan Hobby son unas 1.600 ejecuciones al mes de las 5.000 incluidas.
 9. **Averigua tu chat id**: escribe `/start` a tu bot. Te responderá con tu id. Ponlo en `TELEGRAM_CHAT_ID` y vuelve a desplegar. Desde ese momento el bot solo te responde a ti.
 10. **Abre el panel** en `https://TU-APP.vercel.app` y escribe tu `DASHBOARD_KEY`.
 
@@ -75,15 +101,21 @@ Si añades islas nuevas (o cambias `GOTHAM_REPOS`), vuelve a abrir `/api/setup` 
 | `/bloqueos` | Lo que está atascado |
 | `/hechas` | Lo terminado en 7 días |
 | `/calendario [días]` | Fechas límite próximas (30 días por defecto) |
-| `/nueva isla título @2026-12-31` | Crea una issue, con fecha límite opcional |
+| `/resumen` | El resumen de la mañana, ahora |
+| `/horario` | Clases de la semana |
+| `/nivel` | Puntos, racha y niveles |
+| `/semana` | Resumen semanal por isla |
+| `/nueva isla título @2026-12-31 ~semanal` | Crea una issue, con fecha y repetición opcionales |
 | `/hecha isla número` | Cierra una issue |
 | Cualquier otro texto | Claude te responde con el estado real |
 
-Por defecto solo avisa de lo **terminado** y de los **bloqueos**. Con `NOTIFY_NEW_TASKS=true` también avisa de tareas nuevas.
+Cada mañana manda el resumen del día con la voz de un personaje distinto: lo que vence, exámenes y entregas a 7, 3 y 1 día, clases y pendiente por isla; los lunes añade la semana anterior. También avisa entre 15 y 45 minutos antes de cada clase y cuando un agente lanzado desde la torre abre su PR.
+
+El resto del tiempo solo avisa de lo **terminado** y de los **bloqueos**. Con `NOTIFY_NEW_TASKS=true` también avisa de tareas nuevas.
 
 ## Probar en local
 
-Abre `public/index.html` con cualquier servidor estático: sin API muestra datos de ejemplo. Para probar las funciones: `npm i -g vercel` y `vercel dev` con un `.env` relleno.
+Abre `public/index.html` con cualquier servidor estático: sin API muestra datos de ejemplo. Pruebas: `npm install && npm test`. Para probar las funciones: `npm i -g vercel` y `vercel dev` con un `.env` relleno.
 
 ## Notas
 

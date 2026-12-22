@@ -4,8 +4,13 @@
   "private": true,
   "type": "module",
   "description": "Torre de control estilo noir gótico: tus repos de GitHub como islas, con bot de Telegram.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.23.0"
+  },
+  "scripts": {
+    "test": "node --test"
   }
 }
