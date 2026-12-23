@@ -13,6 +13,7 @@
     {"nombre": "Melli 3D", "repos": ["danielduranmoya-spec/melli-3d"], "tipo": "nieve"}
   ],
   "grupos": [
+    {"nombre": "Proyectos", "tema": "proyecto", "prefijo": "Proyecto:"},
     {"nombre": "Asignaturas", "tema": "asignatura", "prefijo": "Asignatura:"},
     {"nombre": "Agenda", "tema": "agenda", "prefijo": "Agenda:", "tipo": "catedral"}
   ]
