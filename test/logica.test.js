@@ -69,3 +69,19 @@ test("el historial del chat empieza por el usuario", () => {
   assert.deepEqual(aHistorial([{ de: "agente", texto: "hola" }, { de: "yo", texto: "a" }]).map((m) => m.role), ["user"]);
 });
 test("cada isla tiene un personaje fijo", () => { assert.equal(deIsla("agenda").id, deIsla("agenda").id); });
+
+test("un repo privado con descripción «Proyecto: …» sale como isla de Proyectos", async (t) => {
+  const { listIslands } = await import("../lib/github.js");
+  const antes = process.env.GITHUB_TOKEN;
+  process.env.GITHUB_TOKEN = "x";
+  t.after(() => { if (antes === undefined) delete process.env.GITHUB_TOKEN; else process.env.GITHUB_TOKEN = antes; });
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify([
+    { full_name: "yo/ejemplo", name: "ejemplo", description: "Proyecto: Mi Ejemplo", private: true, topics: [] },
+    { full_name: "yo/suelto", name: "suelto", description: "Otra cosa", private: true, topics: [] },
+  ])));
+  const islas = await listIslands();
+  const nueva = islas.find((i) => i.repos[0] === "yo/ejemplo");
+  assert.equal(nueva.name, "Mi Ejemplo");
+  assert.equal(nueva.grupo, "Proyectos");
+  assert.ok(!islas.some((i) => i.repos[0] === "yo/suelto"));
+});

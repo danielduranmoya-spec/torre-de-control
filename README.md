@@ -76,6 +76,8 @@ Cada entrada es un proyecto: su nombre, sus repos (uno, varios o ninguno) y su b
 
 El orden no importa: las islas con más tareas y agentes se colocan cerca de la torre. Si borras `islas.json`, cada repo tuyo (no fork, no archivado) es una isla y el bioma se elige solo. Si el repo de la torre es público, recuerda que `islas.json` también lo es: no pongas ahí nombres de repos privados que no quieras enseñar.
 
+Para añadir un proyecto sin nombrarlo aquí, crea un repo privado tuyo con la descripción `Proyecto: <nombre>` (o con el tema `proyecto`): la torre lo descubre sola y lo pone junto a los demás proyectos. Lo mismo vale para `Asignatura: <nombre>`.
+
 ## Puesta en marcha (unos 15 minutos)
 
 1. **Sube esta carpeta a un repositorio de GitHub** (puede ser privado).
