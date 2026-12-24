@@ -271,7 +271,7 @@ async function abrirMovil() {
   $("tmodal").classList.add("on"); $("tm-e").textContent = ""; $("tm-l").hidden = !enlaces; $("tm-x").focus();
   if (enlaces) return;
   if (T.mode === "demo") { $("tm-e").textContent = "Con datos de ejemplo no hay calendario al que suscribirse."; return; }
-  try { enlaces = await api("/api/calendario?enlace=1"); $("tm-g").href = enlaces.google; $("tm-w").href = enlaces.webcal; $("tm-l").hidden = false; }
+  try { enlaces = await api("/api/movil"); $("tm-g").href = enlaces.google; $("tm-w").href = enlaces.webcal; $("tm-l").hidden = false; }
   catch (e) { $("tm-e").textContent = "No pude preparar el calendario: " + e.message; }
 }
 const cerrarMovil = () => $("tmodal").classList.remove("on");

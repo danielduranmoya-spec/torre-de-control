@@ -163,15 +163,15 @@ test("sesión recordada: enlace del bot, cookie firmada y calendario", async () 
   assert.equal((await con({})).status, 401); assert.equal((await con({ cookie: `torre=${Date.now() + 1e9}.falsa` })).status, 401);
   assert.match((await con({ "x-dashboard-key": "k" })).headers.get("set-cookie"), /^torre=.*HttpOnly; Secure; SameSite=Lax/);
   const [[entrar, google]] = (await bot({ message: { text: "/movil", chat: { id: 1 } } }))[0].reply_markup.inline_keyboard;
-  const E = (await import("../api/entrar.js")).GET;
+  const E = (await import("../api/movil.js")).GET;
   const cookie = (await E(new Request(entrar.url))).headers.get("set-cookie").split(";")[0];
   const ok = await con({ cookie }); assert.equal(ok.status, 200); assert.equal(ok.headers.get("set-cookie"), null);
-  const t = new URL(entrar.url).searchParams.get("t");
+  const t = new URL(entrar.url).searchParams.get("entrar");
   assert.equal((await con({ cookie: `torre=${t}` })).status, 401); // un enlace no sirve como sesión
-  assert.equal((await E(new Request("https://t.app/api/entrar?t=1.x"))).headers.get("set-cookie"), null);
+  assert.equal((await E(new Request("https://t.app/api/movil?entrar=1.x"))).headers.get("set-cookie"), null);
   process.env.DASHBOARD_KEY = "otra"; assert.equal((await con({ cookie })).status, 401); process.env.DASHBOARD_KEY = "k";
-  const C = (await import("../api/calendario.js")).GET, ics = new URL(google.url).searchParams.get("cid").replace("webcal:", "https:");
+  const C = (await import("../api/movil.js")).GET, ics = new URL(google.url).searchParams.get("cid").replace("webcal:", "https:");
   const r = await C(new Request(ics)); assert.equal(r.status, 200); assert.match(await r.text(), /BEGIN:VEVENT/);
-  assert.equal((await C(new Request("https://t.app/api/calendario?t=x"))).status, 401);
-  assert.equal((await C(new Request("https://t.app/api/calendario?enlace=1"))).status, 401);
+  assert.equal((await C(new Request("https://t.app/api/movil?ics=x"))).status, 401);
+  assert.equal((await C(new Request("https://t.app/api/movil"))).status, 401);
 });

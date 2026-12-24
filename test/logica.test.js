@@ -104,3 +104,7 @@ test("un repo privado con descripción «Proyecto: …» sale como isla de Proye
   assert.equal(nueva.grupo, "Proyectos");
   assert.ok(!islas.some((i) => i.repos[0] === "yo/suelto"));
 });
+test("caben en el plan Hobby de Vercel: 12 funciones por despliegue", async () => {
+  const { readdirSync } = await import("node:fs");
+  assert.ok(readdirSync(new URL("../api", import.meta.url)).length <= 12);
+});

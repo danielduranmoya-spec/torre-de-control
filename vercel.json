@@ -45,7 +45,7 @@
       "maxDuration": 60,
       "includeFiles": "islas.json"
     },
-    "api/calendario.js": {
+    "api/movil.js": {
       "maxDuration": 30,
       "includeFiles": "islas.json"
     }
