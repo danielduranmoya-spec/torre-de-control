@@ -875,7 +875,9 @@ function renderCalendar(v) {
   v.innerHTML = `<div class="cal-h"><button type="button" id="cprev" aria-label="Mes anterior">‹</button><h2>${calMonth.toLocaleDateString("es-ES", { month: "long", year: "numeric" })}</h2><button type="button" id="cnext" aria-label="Mes siguiente">›</button><button type="button" id="ctoday" style="padding:0 10px">Hoy</button><button type="button" class="btn calnew" data-add="${calDay || ""}">＋ Nueva</button></div>
     <div class="cal">${["L", "M", "X", "J", "V", "S", "D"].map((d) => `<span class="wd">${d}</span>`).join("")}${cells}</div>
     ${list}
+    <button class="btn ghost addhere" type="button" id="cmovil">📲 Llevarlo a mi móvil</button>
     <div class="help"><b>Cómo añadir fechas</b><br>Pulsa <b>＋ Nueva</b> (o elige un día y «Añadir misión») para crear una tarea o un evento: se guarda como issue en el repo de la isla y aparece en Misiones. Los eventos sin isla van a la isla Agenda (privada). También puedes poner en una issue de GitHub <code>Fecha límite: 2026-12-31</code>, asígnale un <i>milestone</i> con fecha, o crea la tarea desde Telegram con <code>/nueva isla título @2026-12-31</code>. Cada mañana el bot te avisa de lo que vence.</div>`;
+  $("cmovil").onclick = () => P.abrirMovil();
   $("cprev").onclick = () => { calMonth = new Date(y, m - 1, 1); renderView(); };
   $("cnext").onclick = () => { calMonth = new Date(y, m + 1, 1); renderView(); };
   $("ctoday").onclick = () => { const d = new Date(); calMonth = new Date(d.getFullYear(), d.getMonth(), 1); calDay = null; renderView(); };

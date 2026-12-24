@@ -261,6 +261,27 @@ $("af").addEventListener("submit", async (e) => {
 });
 document.addEventListener("keydown", (e) => { if (e.key !== "Escape") return; if ($("amodal").classList.contains("on")) cerrarAgente(); else if (!$("chat").hidden && $("chat").contains(document.activeElement)) abrirChat(false); });
 
+// ================= En el móvil: instalar la app y suscribirse al calendario =================
+let instalar = null;          // Chrome avisa de que la app se puede instalar
+window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); instalar = e; $("tm-inst").hidden = false; $("tm-como").hidden = true; });
+window.addEventListener("appinstalled", () => { instalar = null; $("tm-inst").hidden = true; T.toast("📲 Torre instalada"); });
+$("tm-inst").addEventListener("click", async () => { if (!instalar) return; instalar.prompt(); await instalar.userChoice; instalar = null; $("tm-inst").hidden = true; $("tm-como").hidden = false; });
+let enlaces = null;
+async function abrirMovil() {
+  $("tmodal").classList.add("on"); $("tm-e").textContent = ""; $("tm-l").hidden = !enlaces; $("tm-x").focus();
+  if (enlaces) return;
+  if (T.mode === "demo") { $("tm-e").textContent = "Con datos de ejemplo no hay calendario al que suscribirse."; return; }
+  try { enlaces = await api("/api/calendario?enlace=1"); $("tm-g").href = enlaces.google; $("tm-w").href = enlaces.webcal; $("tm-l").hidden = false; }
+  catch (e) { $("tm-e").textContent = "No pude preparar el calendario: " + e.message; }
+}
+const cerrarMovil = () => $("tmodal").classList.remove("on");
+$("tm-x").addEventListener("click", cerrarMovil);
+$("tmodal").addEventListener("click", (e) => { if (e.target === $("tmodal")) cerrarMovil(); });
+$("tm-c").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(enlaces.ics); T.toast("📋 Dirección copiada"); } catch { $("tm-e").textContent = enlaces.ics; }
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") cerrarMovil(); });
+
 // ================= Botones de sonido =================
 function pintarSonido() {
   const S = window.Sonido;
@@ -284,5 +305,5 @@ function demoProgreso() {
   return { total: { ...calcNivel(islas.reduce((n, i) => n + i.xp, 0)), hechas: 84 }, racha: { actual: 4, mejor: 9, hoy: false }, islas, dias, semana: sem(l, 0), anterior: sem(a, 2),
     personajes: AG().map((p) => ({ id: p.id, name: p.name, ...calcNivel(islas.filter((i) => i.personaje === p.id).reduce((n, i) => n + i.xp, 0)) })).sort((x, y) => y.xp - x.xp) };
 }
-return { cargar() { cargarProgreso(); cargarHorario(); }, cargarProgreso, hecha, nivelIsla, vistaRegistro, vistaClases, ocupado, abrirAgente, ICONO };
+return { cargar() { cargarProgreso(); cargarHorario(); }, cargarProgreso, hecha, nivelIsla, vistaRegistro, vistaClases, ocupado, abrirAgente, abrirMovil, ICONO };
 };
