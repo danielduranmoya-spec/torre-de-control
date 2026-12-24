@@ -64,7 +64,7 @@ El botón 🤖 crea una issue con la etiqueta `agente` y lanza una sesión de Cl
 
 3. Copia la URL y el token (solo se muestra una vez) en `CLAUDE_ROUTINE_URL` y `CLAUDE_ROUTINE_TOKEN` en Vercel y vuelve a desplegar.
 
-Límites: cada agente gasta de tu plan de Claude, hay un máximo de 30 lanzamientos por hora y la función está en vista previa. La torre sabe que el agente trabaja y cuándo abre la PR, pero no ve su progreso por dentro: para eso está el enlace a la sesión en la ficha de la isla. Si en 48 horas no hay PR, el personaje se retira.
+Límites: cada agente gasta de tu plan de Claude, hay un máximo de 30 lanzamientos por hora y la función está en vista previa. La torre sabe que el agente trabaja y cuándo abre la PR, pero no ve su progreso por dentro: para eso está el enlace a la sesión en la ficha de la isla. Si en 48 horas no hay PR, el personaje se retira. Los agentes solo pueden trabajar en los repositorios añadidos a la rutina de [claude.ai/code](https://claude.ai/code/routines): para usarlos en otra isla, edita la rutina y añade su repo.
 
 ## Islas: `islas.json`
 
