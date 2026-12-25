@@ -15,6 +15,8 @@ Un panel de mando con estética de videojuego noir para tus proyectos de GitHub,
 - **Clases**: cuenta atrás de exámenes y entregas, y horario semanal con aviso antes de cada clase.
 - **Registro**: línea de tiempo de 30 días y resumen semanal por isla.
 - **Chat con los personajes** (💬) y **agentes de verdad** (🤖): Claude Code trabaja en el repo y su personaje se queda en la isla hasta que abre la PR.
+- **Aprobar desde Telegram**: cuando un agente abre su PR llega un resumen con un botón para integrarla.
+- **Notas de voz** que crean misiones, **plan del día** con tres prioridades, fechas en **Google Calendar** y **app instalable** en el móvil.
 - **Luz de día y de noche** (automática por la hora, o fija) y batseñal encendida solo si hay tareas vencidas.
 - **Sonidos de videojuego y música ambiental**, generados en el navegador, con botón de silencio.
 
@@ -66,6 +68,22 @@ El botón 🤖 crea una issue con la etiqueta `agente` y lanza una sesión de Cl
 
 Límites: cada agente gasta de tu plan de Claude, hay un máximo de 30 lanzamientos por hora y la función está en vista previa. La torre sabe que el agente trabaja y cuándo abre la PR, pero no ve su progreso por dentro: para eso está el enlace a la sesión en la ficha de la isla. Si en 48 horas no hay PR, el personaje se retira. Los agentes solo pueden trabajar en los repositorios añadidos a la rutina de [claude.ai/code](https://claude.ai/code/routines): para usarlos en otra isla, edita la rutina y añade su repo.
 
+## Aprobar el trabajo de un agente
+
+Cuando un agente abre una PR (desde una rama `claude/…` o cerrando una tarea con la etiqueta `agente`), el bot manda un resumen y dos botones. **Integrar** pide confirmación, avisa si hay conflictos o comprobaciones sin pasar, y solo integra la versión que se te enseñó: si el agente sube más cambios, hay que revisarla otra vez. Si la PR era un borrador, la marca como lista.
+
+El `GITHUB_TOKEN` necesita **Contents** y **Pull requests** en *Read and write* (y **Workflows** si las PR tocan `.github/workflows`).
+
+## Notas de voz
+
+Dicta al bot «examen de Física el viernes a las diez» y crea la misión, con un botón para deshacerla. Sin asignatura ni proyecto reconocible va a la Agenda. Hacen falta `GROQ_API_KEY` ([clave gratuita](https://console.groq.com/keys)) para pasar el audio a texto y `ANTHROPIC_API_KEY` para entenderlo. El audio se envía a Groq. Máximo 5 minutos.
+
+## En el móvil
+
+- **Entrar sin clave**: el navegador recuerda la sesión un año. Con `/movil` el bot manda un enlace de 10 minutos que la inicia sin teclear nada.
+- **Instalar**: «Añadir a pantalla de inicio» en el menú del navegador. En iPhone la app instalada puede pedir la clave la primera vez.
+- **Calendario**: pestaña Calendario → «📲 Llevarlo a mi móvil», o `/movil`. Google Calendar solo deja añadirlo desde un ordenador y lo refresca cada 12–24 horas. La dirección es secreta; para anularla, cambia `DASHBOARD_KEY`.
+
 ## Islas: `islas.json`
 
 Cada entrada es un proyecto: su nombre, sus repos (uno, varios o ninguno) y su bioma.
@@ -82,7 +100,7 @@ Para añadir un proyecto sin nombrarlo aquí, crea un repo privado tuyo con la d
 
 1. **Sube esta carpeta a un repositorio de GitHub** (puede ser privado).
 2. **Crea el bot**: en Telegram habla con `@BotFather`, usa `/newbot` y guarda el token y el nombre del bot.
-3. **Crea un token de GitHub** *fine-grained* en *Settings → Developer settings → Personal access tokens*, con acceso a tus repos y estos permisos: Issues (lectura y escritura), Pull requests (lectura), Actions (lectura), Metadata (lectura) y Webhooks (lectura y escritura).
+3. **Crea un token de GitHub** *fine-grained* en *Settings → Developer settings → Personal access tokens*, con acceso a tus repos y estos permisos: Issues (lectura y escritura), Pull requests y Contents (lectura y escritura), Actions (lectura), Metadata (lectura) y Webhooks (lectura y escritura).
 4. **Consigue una clave de la API de Claude** en console.anthropic.com.
 5. **Importa el repo en Vercel** (vercel.com → Add New → Project). No hace falta configurar nada de build.
 6. **Añade las variables de entorno** de `.env.example` en *Settings → Environment Variables*. Inventa cadenas largas para `GITHUB_WEBHOOK_SECRET`, `TELEGRAM_WEBHOOK_SECRET`, `DASHBOARD_KEY` y `SETUP_KEY`. Deja `TELEGRAM_CHAT_ID` vacío por ahora y despliega.
@@ -91,7 +109,7 @@ Para añadir un proyecto sin nombrarlo aquí, crea un repo privado tuyo con la d
 9. **Averigua tu chat id**: escribe `/start` a tu bot. Te responderá con tu id. Ponlo en `TELEGRAM_CHAT_ID` y vuelve a desplegar. Desde ese momento el bot solo te responde a ti.
 10. **Abre el panel** en `https://TU-APP.vercel.app` y escribe tu `DASHBOARD_KEY`.
 
-Si añades islas nuevas (o cambias `GOTHAM_REPOS`), vuelve a abrir `/api/setup` para crear sus webhooks.
+Tras actualizar la torre con comandos o botones nuevos, vuelve a abrir `/api/setup`: sin eso Telegram no manda las pulsaciones. Si añades islas nuevas (o cambias `GOTHAM_REPOS`), vuelve a abrir `/api/setup` para crear sus webhooks.
 
 ## Comandos del bot
 
@@ -103,15 +121,18 @@ Si añades islas nuevas (o cambias `GOTHAM_REPOS`), vuelve a abrir `/api/setup` 
 | `/bloqueos` | Lo que está atascado |
 | `/hechas` | Lo terminado en 7 días |
 | `/calendario [días]` | Fechas límite próximas (30 días por defecto) |
+| `/plan` | Tres prioridades para hoy y los huecos entre clases |
+| `/movil` | Entrar sin teclear la clave y llevar las fechas a tu calendario |
 | `/resumen` | El resumen de la mañana, ahora |
 | `/horario` | Clases de la semana |
 | `/nivel` | Puntos, racha y niveles |
 | `/semana` | Resumen semanal por isla |
 | `/nueva isla título @2026-12-31 ~semanal` | Crea una issue, con fecha y repetición opcionales |
 | `/hecha isla número` | Cierra una issue |
+| Nota de voz | Crea la misión dictada (o responde, si es una pregunta) |
 | Cualquier otro texto | Claude te responde con el estado real |
 
-Cada mañana manda el resumen del día con la voz de un personaje distinto: lo que vence, exámenes y entregas a 7, 3 y 1 día, clases y pendiente por isla; los lunes añade la semana anterior. También avisa entre 15 y 45 minutos antes de cada clase y cuando un agente lanzado desde la torre abre su PR.
+Cada mañana manda el resumen del día con la voz de un personaje distinto: tres prioridades, lo que vence, exámenes y entregas a 7, 3 y 1 día, clases y pendiente por isla; los lunes añade la semana anterior. También avisa entre 15 y 45 minutos antes de cada clase y cuando un agente abre su PR.
 
 El resto del tiempo solo avisa de lo **terminado** y de los **bloqueos**. Con `NOTIFY_NEW_TASKS=true` también avisa de tareas nuevas.
 

@@ -16,7 +16,7 @@ export async function GET(request) {
     await tg("setWebhook", {
       url: `${origin}/api/telegram`,
       secret_token: process.env.TELEGRAM_WEBHOOK_SECRET,
-      allowed_updates: ["message", "edited_message"],
+      allowed_updates: ["message", "edited_message", "callback_query"],
     });
     await tg("setMyCommands", {
       commands: [
@@ -26,6 +26,8 @@ export async function GET(request) {
         ["bloqueos", "Lo que está atascado"],
         ["hechas", "Lo terminado en 7 días"],
         ["calendario", "Fechas límite próximas"],
+        ["plan", "Tres prioridades para hoy"],
+        ["movil", "Entrar sin clave y llevar las fechas a tu calendario"],
         ["resumen", "El resumen de la mañana, ahora"],
         ["horario", "Clases de la semana"],
         ["nivel", "Puntos, racha y niveles"],

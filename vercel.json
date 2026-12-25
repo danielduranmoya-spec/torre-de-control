@@ -44,6 +44,10 @@
     "api/agentes.js": {
       "maxDuration": 60,
       "includeFiles": "islas.json"
+    },
+    "api/movil.js": {
+      "maxDuration": 30,
+      "includeFiles": "islas.json"
     }
   },
   "schedules": {

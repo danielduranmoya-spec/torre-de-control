@@ -1,15 +1,20 @@
 // POST /api/telegram → mensajes que le escribes al bot.
 import { json, safeEqual } from "../lib/auth.js";
-import { send, esc } from "../lib/telegram.js";
-import { readState, createIssue, resolveRepo, findIsland } from "../lib/github.js";
+import { send, tg, esc } from "../lib/telegram.js";
+import { readState, createIssue, editIssue, resolveRepo, findIsland } from "../lib/github.js";
 import { agenda, fecha } from "../lib/agenda.js";
-import { askClaude } from "../lib/claude.js";
+import { askClaude, interpretarMision } from "../lib/claude.js";
 import { REGLAS, lineaRepetir, completar } from "../lib/repetir.js";
 import { leerProgreso } from "../lib/progreso.js";
 import { leerConfig } from "../lib/config.js";
 import { enPausa } from "../lib/horario.js";
 import { textoSemana, resumenDiario } from "../lib/resumen.js";
 import { esFecha, today } from "../lib/fechas.js";
+import { textoPlan } from "../lib/plan.js";
+import { enlaceEntrada, enlacesCalendario } from "../lib/movil.js";
+import { crearMision } from "../lib/misiones.js";
+import { transcribir, MAX_SEGUNDOS } from "../lib/voz.js";
+import { pulsar, huella, repoDe } from "../lib/aprobar.js";
 
 const HELP = `<b>Torre de control</b> en línea.
 /estado · resumen de todas las islas
@@ -18,13 +23,16 @@ const HELP = `<b>Torre de control</b> en línea.
 /bloqueos · lo que está atascado
 /hechas · lo terminado en 7 días
 /calendario · fechas límite próximas
+/plan · tres prioridades para hoy
+/movil · entrar sin clave y llevar las fechas a tu calendario
 /resumen · el resumen de la mañana, ahora
 /horario · clases de la semana
 /nivel · puntos, racha y niveles
 /semana · resumen semanal por isla
 /nueva isla título [@2026-12-31] [~semanal] · crea una tarea
 /hecha isla número · cierra una tarea
-O escríbeme lo que quieras y te respondo con el estado real.`;
+O escríbeme lo que quieras y te respondo con el estado real.
+🎙 Con una nota de voz («examen el viernes a las diez») creo la misión.`;
 
 const line = (t) => `• <a href="${esc(t.url)}">#${t.number}</a> ${esc(t.title)}${t.blocked ? " 🚧" : t.doing ? " ⏳" : ""}${t.repetir ? " 🔁" : ""}${t.due ? ` 📅 ${fecha(t.due)}` : ""}`;
 
@@ -39,7 +47,7 @@ function estado(s) {
   return `🗼 <b>Estado</b>\n${T.open} pendientes · ${T.blocked} bloqueos · ${T.agents} agentes activos · ${T.done7d}/${s.weeklyGoal} hechas esta semana\n\n${top}`;
 }
 
-async function handle(text, s, replyTo) {
+async function handle(text, s, replyTo, origin) {
   const [cmdRaw, ...rest] = text.trim().split(/\s+/);
   const cmd = cmdRaw.toLowerCase().replace(/@.*$/, "");
   const arg = rest.join(" ");
@@ -55,6 +63,16 @@ async function handle(text, s, replyTo) {
       return s.islands.map((i) => `🏝 ${i.url ? `<a href="${esc(i.url)}">${esc(i.name)}</a>` : esc(i.name)} <code>${esc(i.id)}</code> · ${i.tasks.length} tareas`).join("\n") || "No hay islas.";
     case "/calendario":
       return agenda(s, Number(arg) || 30);
+    case "/plan":
+      return textoPlan(s, await leerConfig().catch(() => null));
+    case "/movil": {
+      if (!process.env.DASHBOARD_KEY) return "Define primero DASHBOARD_KEY en Vercel.";
+      const c = enlacesCalendario(origin);
+      return {
+        text: `📲 <b>La torre en el móvil</b>\n1. Pulsa «Entrar» (vale 10 minutos). Si se abre dentro de Telegram, elige abrir en el navegador.\n2. En el menú del navegador, «Añadir a pantalla de inicio».\n\n📅 <b>Tus fechas en Google Calendar</b>\nAbre «Google Calendar» en un ordenador y acepta. Google lo refresca cada 12–24 horas. En iPhone puedes suscribirte con esta dirección:\n<code>${esc(c.ics)}</code>\nNo la compartas: quien la tenga ve tus fechas.`,
+        extra: { reply_markup: { inline_keyboard: [[{ text: "🗼 Entrar", url: enlaceEntrada(origin) }, { text: "📅 Google Calendar", url: c.google }]] } },
+      };
+    }
     case "/resumen": {
       const [progreso, config] = await Promise.all([leerProgreso().catch(() => null), leerConfig().catch(() => null)]);
       return resumenDiario(s, { progreso, config });
@@ -120,6 +138,53 @@ async function handle(text, s, replyTo) {
   }
 }
 
+// Nota de voz: se transcribe y, si describe algo que hacer, se crea la misión. Si es una pregunta, se responde.
+async function voz(nota, s, replyTo) {
+  if (!process.env.GROQ_API_KEY) return "🎙 Las notas de voz están apagadas: falta la variable GROQ_API_KEY en Vercel.";
+  if (!process.env.ANTHROPIC_API_KEY) return "🎙 Para entender las notas de voz falta la variable ANTHROPIC_API_KEY en Vercel.";
+  if (nota.duration > MAX_SEGUNDOS) return `🎙 Esa nota es muy larga. Máximo ${MAX_SEGUNDOS / 60} minutos.`;
+  const islas = s.islands.filter((i) => i.repos.length).map((i) => i.name);
+  const dictado = await transcribir(nota.file_id, islas);
+  if (!dictado) return "🎙 No he oído nada en esa nota.";
+  const oido = `🎙 <i>«${esc(dictado)}»</i>`;
+  const m = await interpretarMision(dictado, islas);
+  if (!m) return `${oido}\n\n${await askClaude(dictado, s, { replyTo, horario: (await leerConfig().catch(() => null))?.horario })}`;
+  if (!esFecha(m.fecha)) m.fecha = m.repetir ? today() : "";
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(m.hora)) m.hora = "";
+  const c = await crearMision(m, { sinFecha: true, origen: "Dictada al bot de la Torre de control." });
+  const ICONO = { examen: "🎓 Examen", entrega: "📦 Entrega", evento: "📅 Evento", tarea: "⚑ Tarea" };
+  return {
+    text: `${oido}\n\n${ICONO[c.clase]} en <b>${esc(c.island)}</b>: <a href="${esc(c.url)}">${esc(c.title)}</a>\n${c.due ? `📅 ${fecha(c.due)}${c.hora ? ` a las ${c.hora}` : ""}` : "📅 Sin fecha"}${c.repetir ? ` · 🔁 ${c.repetir}` : ""}`,
+    extra: { reply_markup: { inline_keyboard: [[{ text: "↩️ Deshacer", callback_data: `fuera:${huella(c.repo)}:${c.number}` }]] } },
+  };
+}
+
+// Botones de los mensajes: integrar una PR (con confirmación) y deshacer una misión dictada.
+async function boton(q) {
+  const [accion, h, num, sha] = String(q.data || "").split(":"), n = Number(num);
+  let r = { aviso: "No conozco ese botón." };
+  try {
+    if (["pr", "si", "no"].includes(accion) && n && sha) r = await pulsar(accion, h, n, sha);
+    else if (accion === "fuera" && n) {
+      const repo = await repoDe(h);
+      if (!repo) r = { aviso: "Ese repositorio ya no es una isla de la torre.", alerta: true };
+      else { await editIssue(repo, n, { state: "closed", state_reason: "not_planned" }); r = { aviso: "Misión deshecha.", botones: { inline_keyboard: [[{ text: "↩️ Deshecha", callback_data: "nada" }]] } }; }
+    } else if (accion === "nada") r = { aviso: "Ya está deshecha." };
+  } catch (e) { r = { aviso: `⚠️ ${e.message}`, alerta: true }; }
+  // Si Telegram da por caducada la pulsación, el cambio de botones debe llegar igual.
+  await tg("answerCallbackQuery", { callback_query_id: q.id, text: r.aviso.slice(0, 200), show_alert: !!r.alerta }).catch((e) => console.error(e.message));
+  if (r.botones) await tg("editMessageReplyMarkup", { chat_id: q.message.chat.id, message_id: q.message.message_id, reply_markup: r.botones }).catch((e) => console.error(e.message));
+}
+
+// Telegram repite un envío si tardamos en contestar: así no se crea dos veces la misma misión.
+const vistos = new Set();
+function repetido(id) {
+  if (id === undefined) return false;
+  if (vistos.has(id)) return true;
+  vistos.add(id); if (vistos.size > 200) vistos.delete(vistos.values().next().value);
+  return false;
+}
+
 export async function POST(request) {
   // Telegram manda este encabezado si registramos el webhook con secret_token.
   const secret = process.env.TELEGRAM_WEBHOOK_SECRET;
@@ -127,8 +192,15 @@ export async function POST(request) {
     return json({ error: "no autorizado" }, 401);
 
   const update = await request.json();
+  if (repetido(update.update_id)) return json({ ok: true });
+  if (update.callback_query) {
+    const q = update.callback_query, owner = process.env.TELEGRAM_CHAT_ID;
+    if (owner && String(q.message?.chat?.id) === String(owner)) await boton(q);
+    return json({ ok: true });
+  }
   const msg = update.message || update.edited_message;
-  if (!msg?.text) return json({ ok: true });
+  const nota = update.message?.voice || update.message?.audio;
+  if (!msg?.text && !nota) return json({ ok: true });
 
   const chatId = String(msg.chat.id);
   const owner = process.env.TELEGRAM_CHAT_ID;
@@ -142,8 +214,9 @@ export async function POST(request) {
 
   try {
     const state = await readState();
-    const reply = await handle(msg.text, state, msg.reply_to_message?.text);
-    await send(reply, chatId);
+    const previo = msg.reply_to_message?.text;
+    const r = nota ? await voz(nota, state, previo) : await handle(msg.text, state, previo, new URL(request.url).origin);
+    await (r.text ? send(r.text, chatId, r.extra) : send(r, chatId));
   } catch (e) {
     await send(`⚠️ Error en la torre: ${esc(e.message).slice(0, 500)}`, chatId);
   }

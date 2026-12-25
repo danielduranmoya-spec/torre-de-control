@@ -4,6 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Torre de control</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="iconos/icono-192.png">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="theme-color" content="#07111d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Torre">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <meta name="claude:search" content="Panel de mando con estética de videojuego noir: cada proyecto es una isla distinta de pixel art isométrico (ciudad, bosque, puerto, fábrica, laboratorio, catedral, nieve, jardín) en una bahía nocturna. Al pulsar una isla se hace zoom y se ven sus edificios (tareas), trabajadores y drones (agentes) trabajando en cada tarea. En el centro una torre gótica proyecta una señal luminosa con un murciélago en el cielo. Lateral con tareas, calendario de fechas límite, isla y registro.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -132,6 +140,7 @@ canvas.drag{cursor:grabbing}
 .modal{position:fixed;inset:0;background:rgba(3,8,14,.75);display:none;place-items:center;z-index:9}
 .modal.on{display:grid}
 .modal form{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(380px,92vw)}
+.modal .caja{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:22px;width:min(440px,94vw);max-height:92vh;overflow:auto}.caja a.btn{display:inline-flex;align-items:center}.tm-l{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}.tm-l[hidden]{display:none}
 .modal h2{margin:0 0 6px;font-size:20px}.modal p{color:var(--dim);margin:0 0 12px;font-size:14px}
 .modal input{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--line);background:#081422;font-size:16px;margin-bottom:12px}
 /* Misiones: avisos a la derecha del mapa */
@@ -363,7 +372,7 @@ canvas.drag{cursor:grabbing}
 </div>
 <div class="modal" id="modal"><form id="kf">
   <h2>Clave de la torre</h2>
-  <p>Este panel está protegido. Escribe la clave que pusiste en DASHBOARD_KEY.</p>
+  <p>Este panel está protegido. Escribe la clave que pusiste en DASHBOARD_KEY; este dispositivo la recordará. También puedes entrar sin teclearla con /movil en el bot.</p>
   <input type="password" id="kin" autocomplete="current-password" aria-label="Clave">
   <button class="btn" type="submit">Entrar</button>
 </form></div>
@@ -392,6 +401,19 @@ canvas.drag{cursor:grabbing}
   <p id="mf-err" role="alert"></p>
   <div class="acts"><button class="btn ghost" type="button" id="mf-cancel">Cancelar</button><button class="btn" type="submit" id="mf-ok">Crear misión</button></div>
 </form></div>
+
+<div class="modal" id="tmodal"><div class="caja mf" role="dialog" aria-modal="true" aria-labelledby="tm-h">
+  <h2 id="tm-h">La torre en el móvil</h2>
+  <h3>Instalar la app</h3>
+  <p id="tm-como">En Android, abre el menú ⋮ de Chrome y elige «Añadir a pantalla de inicio». En iPhone, abre la torre en Safari, pulsa Compartir y «Añadir a pantalla de inicio».</p>
+  <button class="btn" type="button" id="tm-inst" hidden>Instalar la torre</button>
+  <h3>Misiones y exámenes en tu calendario</h3>
+  <p>Añádelo una vez y aparecerán en el móvil. Google Calendar solo permite añadirlo desde un ordenador y lo refresca cada 12–24 horas.</p>
+  <div class="tm-l" id="tm-l"><a class="btn" id="tm-g" target="_blank" rel="noopener">Google Calendar</a><a class="btn ghost" id="tm-w">iPhone y otros</a><button class="btn ghost" type="button" id="tm-c">Copiar dirección</button></div>
+  <p>No compartas la dirección: quien la tenga ve tus fechas.</p>
+  <p class="err" id="tm-e" role="alert"></p>
+  <div class="acts"><button class="btn ghost" type="button" id="tm-x">Cerrar</button></div>
+</div></div>
 
 <div class="modal" id="amodal"><form id="af" class="mf" autocomplete="off">
   <h2>Lanzar un agente</h2>

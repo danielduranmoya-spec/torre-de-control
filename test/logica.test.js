@@ -6,6 +6,8 @@ import { clasesPorAvisar } from "../lib/horario.js";
 import { validar, parse } from "../lib/config.js";
 import { hitos, resumenDiario } from "../lib/resumen.js";
 import { aHistorial } from "../api/chat.js";
+import { prioridades, huecos } from "../lib/plan.js";
+import { aIcs } from "../lib/ics.js";
 import { deIsla } from "../lib/personajes.js";
 
 test("siguiente fecha de cada regla", () => {
@@ -68,6 +70,23 @@ test("resumen: hitos a 7, 3 y 1 día y escape de HTML", () => {
 test("el historial del chat empieza por el usuario", () => {
   assert.deepEqual(aHistorial([{ de: "agente", texto: "hola" }, { de: "yo", texto: "a" }]).map((m) => m.role), ["user"]);
 });
+test("plan del día: tres prioridades según fechas y clases", () => {
+  const t = (title, due, clase = "tarea", x = {}) => ({ title, due, clase, url: "https://x", number: 1, ...x });
+  const s = { islands: [{ id: "a", name: "A", tasks: [t("Sin fecha"), t("Examen lejano", "2026-12-28", "examen"), t("Bloqueada", "2026-12-22", "tarea", { blocked: true }), t("Cita", "2026-12-22", "evento"), t("Examen pasado", "2026-12-20", "examen")] },
+    { id: "b", name: "B", tasks: [t("Vence hoy", "2026-12-22"), t("Leer", "2026-12-26"), t("La hace un agente", "2026-12-22", "tarea", { agente: {} })] }, { id: "c", name: "C", tasks: [t("Problemas", "2026-12-26")] }] };
+  const clase = (isla, dia, inicio, fin) => ({ isla, nombre: isla, dia, inicio, fin });
+  const c = { horario: [clase("a", 2, "09:00", "11:00"), clase("a", 2, "12:30", "14:00"), clase("c", 3, "09:00", "10:00")], pausaHasta: null }; // martes 22
+  const l = prioridades(s, c, "2026-12-22");
+  assert.deepEqual(l.map((x) => x.title), ["Vence hoy", "Examen lejano", "Problemas"]); // la clase de mañana desempata
+  assert.match(l[2].motivo, /mañana tienes clase/);
+  assert.match(huecos(c, "2026-12-22"), /de 11:00 a 12:30 y desde las 14:00/);
+});
+test("calendario ICS: horas en UTC, días completos y líneas de 75 bytes", () => {
+  const t = (n, due, x) => ({ key: `yo/r#${n}`, title: "Año, examen; ñ".repeat(9), due, clase: "examen", url: "https://x", updatedAt: "2026-12-22T10:00:00Z", ...x });
+  const r = aIcs({ islands: [{ name: "Alquimia", tasks: [t(1, "2026-12-28", { hora: "10:00" }), t(2, "2027-06-28", { hora: "00:30" }), t(3, "2026-12-31")] }] });
+  assert.match(r, /DTSTART:20261228T090000Z/); assert.match(r, /DTSTART:20270627T223000Z/); assert.match(r, /DTSTART;VALUE=DATE:20261231\r\nDTEND;VALUE=DATE:20270101/);
+  assert.ok(r.split("\r\n").every((l) => Buffer.byteLength(l) <= 75)); assert.ok(r.replace(/\r\n /g, "").includes("Año\\, examen\\; ñ"));
+});
 test("cada isla tiene un personaje fijo", () => { assert.equal(deIsla("agenda").id, deIsla("agenda").id); });
 
 test("un repo privado con descripción «Proyecto: …» sale como isla de Proyectos", async (t) => {
@@ -84,4 +103,8 @@ test("un repo privado con descripción «Proyecto: …» sale como isla de Proye
   assert.equal(nueva.name, "Mi Ejemplo");
   assert.equal(nueva.grupo, "Proyectos");
   assert.ok(!islas.some((i) => i.repos[0] === "yo/suelto"));
+});
+test("caben en el plan Hobby de Vercel: 12 funciones por despliegue", async () => {
+  const { readdirSync } = await import("node:fs");
+  assert.ok(readdirSync(new URL("../api", import.meta.url)).length <= 12);
 });
