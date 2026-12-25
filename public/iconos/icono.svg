@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="cielo" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1b30"/><stop offset="1" stop-color="#16395a"/></linearGradient>
+    <radialGradient id="halo"><stop offset=".7" stop-color="#ffe08a" stop-opacity=".45"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="luna" cx=".42" cy=".36" r=".72"><stop offset="0" stop-color="#fffbe6"/><stop offset=".55" stop-color="#ffe794"/><stop offset="1" stop-color="#f0b945"/></radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#cielo)"/>
+  <circle cx="256" cy="244" r="250" fill="url(#halo)"/>
+  <circle cx="256" cy="244" r="192" fill="url(#luna)"/>
+  <!-- azoteas de la bahía -->
+  <path d="M0 512V424H46V396H92V430H128V404H150L166 372L182 404H204V440H308V414H346V386H392V424H428V400H472V430H512V512Z" fill="#071321"/>
+  <g fill="#ffc35c"><rect x="60" y="420" width="12" height="16"/><rect x="160" y="424" width="12" height="16"/><rect x="362" y="410" width="12" height="16"/><rect x="442" y="426" width="12" height="16"/></g>
+  <!-- el murciélago de la señal de la torre -->
+  <path transform="translate(256 236) scale(1.9 2.15) translate(-100 -50)" fill="#0a0d14" d="M88 34L91 18L96 28L104 28L109 18L112 34C122 28 150 14 194 14Q180 22 172 44Q158 36 148 52Q136 46 126 64Q112 62 100 86Q88 62 74 64Q64 46 52 52Q42 36 28 44Q20 22 6 14C50 14 78 28 88 34Z"/>
+</svg>
